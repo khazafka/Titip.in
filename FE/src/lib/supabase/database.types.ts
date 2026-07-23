@@ -185,7 +185,7 @@ export type Database = {
           rejected_at: string | null
           size_bytes: number
           storage_path: string
-          submitted_at: string
+          submitted_at: string | null
           uploader_id: string
           verified_at: string | null
           verified_by: string | null
@@ -198,7 +198,7 @@ export type Database = {
           rejected_at?: string | null
           size_bytes: number
           storage_path: string
-          submitted_at?: string
+          submitted_at?: string | null
           uploader_id: string
           verified_at?: string | null
           verified_by?: string | null
@@ -211,7 +211,7 @@ export type Database = {
           rejected_at?: string | null
           size_bytes?: number
           storage_path?: string
-          submitted_at?: string
+          submitted_at?: string | null
           uploader_id?: string
           verified_at?: string | null
           verified_by?: string | null
@@ -374,8 +374,20 @@ export type Database = {
         Args: { p_session_id: string }
         Returns: boolean
       }
+      can_delete_payment_proof_object: {
+        Args: { p_object_name: string }
+        Returns: boolean
+      }
       can_read_titip_order: {
         Args: { p_order_id: string }
+        Returns: boolean
+      }
+      can_read_payment_proof_object: {
+        Args: { p_object_name: string }
+        Returns: boolean
+      }
+      can_upload_payment_proof_object: {
+        Args: { p_object_name: string }
         Returns: boolean
       }
       can_view_workflow_profile: {
@@ -402,6 +414,44 @@ export type Database = {
       current_titip_user_id: {
         Args: Record<PropertyKey, never>
         Returns: string
+      }
+      discard_payment_proof: {
+        Args: { p_proof_id: string }
+        Returns: undefined
+      }
+      finalize_payment_proof: {
+        Args: { p_proof_id: string }
+        Returns: undefined
+      }
+      get_payment_proof_summary: {
+        Args: { p_order_id: string }
+        Returns: {
+          mime_type: string
+          proof_id: string
+          rejected_at: string | null
+          size_bytes: number
+          submitted_at: string
+          verified_at: string | null
+        }[]
+      }
+      prepare_payment_proof: {
+        Args: {
+          p_mime_type: string
+          p_order_id: string
+          p_size_bytes: number
+        }
+        Returns: {
+          object_path: string
+          proof_id: string
+        }[]
+      }
+      review_payment_proof: {
+        Args: {
+          p_decision: string
+          p_order_id: string
+          p_rejection_reason: string | null
+        }
+        Returns: undefined
       }
       transition_titip_session: {
         Args: {

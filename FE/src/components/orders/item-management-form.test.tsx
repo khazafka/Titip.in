@@ -39,6 +39,37 @@ describe("ItemManagementForm", () => {
       screen.getByRole("button", { name: "Simpan hasil" }),
     ).toBeInTheDocument();
   });
+
+  it("locks the reconciled amount while still allowing delivery", () => {
+    render(
+      <ItemManagementForm
+        action={action}
+        item={{
+          id: "item-locked",
+          name: "Nasi ayam",
+          quantity: 1,
+          notes: null,
+          estimatedUnitPrice: 15000,
+          finalUnitPrice: 18000,
+          status: "PURCHASED",
+          lineTotal: 18000,
+        }}
+        paymentLocked
+        sessionId="session-1"
+      />,
+    );
+
+    expect(screen.getByLabelText("Harga akhir per item")).toBeDisabled();
+    expect(
+      screen.queryByRole("option", { name: "Tidak tersedia" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "Sudah diserahkan" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Nominal dikunci selama bukti ditinjau atau sudah lunas."),
+    ).toBeInTheDocument();
+  });
 });
 
 describe("SessionTransitionControls", () => {

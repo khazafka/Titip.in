@@ -2,7 +2,7 @@
 
 Backend deployment is separate from Vercel frontend deployment.
 
-Required sequence for the implemented migrations through Phase 3:
+Required sequence for the implemented migrations through Phase 4:
 
 1. Link the exact hosted Supabase project.
 2. Apply reviewed database migrations.
@@ -12,6 +12,8 @@ Required sequence for the implemented migrations through Phase 3:
 6. Configure Vercel public environment variables.
 7. Deploy the `FE/` directory to Vercel.
 
-Phase 3 does not link a hosted project, apply remote migrations, or create a
-Storage bucket. Private proof Storage and its policies are intentionally
-deferred. Local generated database types are committed.
+Phase 4 does not link a hosted project or apply remote migrations. The private
+bucket is created by migration, but hosted bucket limits, object policies,
+authorized signed URLs, and expiry behavior must be reverified against the
+linked project before production use. Local generated database types are
+committed.

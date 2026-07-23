@@ -4,18 +4,18 @@ This directory owns Supabase configuration, PostgreSQL migrations, Row-Level
 Security policies, private Storage policies, database functions, seed data, and
 backend operational documentation.
 
-## Phase 3 status
+## Phase 4 status
 
-Five timestamped migrations now create the approved database/auth foundation
-and Phase 3 workflow authorization. A clean local reset, schema lint, trigger
-tests, and JWT-authenticated RLS/workflow tests pass. No hosted project has been
-linked or migrated.
+Seven timestamped migrations now create the approved database/auth foundation,
+core workflow authorization, and private payment-proof workflow. A clean local
+reset, schema lint, trigger tests, and JWT-authenticated RLS/Storage/payment
+tests pass locally. No hosted project has been linked or migrated.
 
 The implementation contains exactly four status enums and seven application
 tables: `profiles`, `payment_accounts`, `titip_sessions`,
 `session_participants`, `orders`, `order_items`, and `payment_proofs`.
-`reminders`, Storage buckets/policies, payment-proof mutation, export, AI, and
-later-phase work are absent by the approved Phase 3 boundary.
+`reminders`, complete history/search, export, AI, and later-phase work remain
+absent by the approved Phase 4 boundary.
 
 ## Migration order
 
@@ -24,11 +24,17 @@ later-phase work are absent by the approved Phase 3 boundary.
 3. `20260723131200_profile_and_updated_at_triggers.sql`
 4. `20260723131300_initial_rls_policies.sql`
 5. `20260723144500_phase3_core_workflow.sql`
+6. `20260723160000_phase4_payment_workflow.sql`
+7. `20260723170000_phase4_payment_hardening.sql`
 
-The fifth migration adds RLS-safe shared reads plus five authenticated-only,
-identity-safe workflow functions. It deliberately adds no direct authenticated
-insert/update/delete grants to session, participant, order, item, or proof
-tables. Proof mutation remains unavailable.
+The sixth migration creates the private `payment-proofs` bucket, three object
+policies, and five authenticated-only payment functions. It revokes direct
+authenticated proof metadata reads, generates object paths server-side, and
+controls submission/replacement/review through identity-safe RPCs.
+
+The seventh migration binds active proof rows to stored MIME/size metadata and
+prevents item changes from altering amounts under review or already paid while
+still permitting unchanged-price delivery.
 
 ## Local Supabase
 
@@ -59,6 +65,6 @@ Local startup does not apply anything to a hosted Supabase project.
    roles.
 6. Generate frontend database types.
 
-Private Storage is a later explicitly approved phase. Do not create the
-`payment-proofs` bucket or its object policies as part of this migration set.
-No remote project is linked in Phase 3.
+Verify the private bucket remains non-public, its object limits/policies are
+effective, and signed URLs expire before deploying. No remote project is linked
+in Phase 4.

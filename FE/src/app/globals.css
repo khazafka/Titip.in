@@ -1584,6 +1584,161 @@ footer span:first-child {
   }
 }
 
+.payment-instructions-section {
+  border-top: 1px solid var(--line);
+  padding-top: 40px;
+}
+
+.payment-workflow-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 18px;
+}
+
+.payment-instructions-card,
+.payment-upload-card,
+.payment-review-card {
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.sensitive-section-label,
+.sensitive-upload-warning {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.payment-amount {
+  color: var(--accent-strong);
+  font-size: clamp(1.4rem, 4vw, 2rem);
+  font-weight: 800;
+}
+
+.account-number {
+  overflow-wrap: anywhere;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+}
+
+.payment-proof-form,
+.payment-review-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.payment-proof-form input[type="file"] {
+  max-width: 100%;
+  padding: 10px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface-muted);
+}
+
+.form-alert span {
+  display: block;
+  margin-top: 4px;
+}
+
+.payment-count-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.payment-count-grid article {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-muted);
+}
+
+.payment-count-grid strong {
+  font-size: 1.6rem;
+}
+
+.payment-count-grid span {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.payment-review-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+}
+
+.payment-review-card {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+
+.payment-review-card > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.payment-review-card h3 {
+  margin-bottom: 8px;
+}
+
+.payment-review-card > header > strong {
+  white-space: nowrap;
+}
+
+.payment-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.proof-preview {
+  display: grid;
+  gap: 8px;
+}
+
+.proof-preview img {
+  width: 100%;
+  max-height: 420px;
+  border-radius: 14px;
+  object-fit: contain;
+  background: var(--surface-muted);
+}
+
+.proof-preview small {
+  color: var(--muted);
+}
+
+@media (max-width: 720px) {
+  .payment-instructions-card,
+  .payment-upload-card,
+  .payment-review-card {
+    padding: 18px;
+  }
+
+  .payment-review-card > header,
+  .payment-review-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .payment-review-actions button,
+  .payment-proof-form > button {
+    width: 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

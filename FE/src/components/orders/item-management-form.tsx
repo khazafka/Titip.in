@@ -19,10 +19,12 @@ type WorkflowAction = (
 export function ItemManagementForm({
   action,
   item,
+  paymentLocked = false,
   sessionId,
 }: {
   action: WorkflowAction;
   item: OrderItem;
+  paymentLocked?: boolean;
   sessionId: string;
 }) {
   const [state, formAction, pending] = useActionState(
@@ -64,7 +66,9 @@ export function ItemManagementForm({
           value={targetStatus}
         >
           <option value="PURCHASED">Dibeli</option>
-          <option value="UNAVAILABLE">Tidak tersedia</option>
+          {!paymentLocked ? (
+            <option value="UNAVAILABLE">Tidak tersedia</option>
+          ) : null}
           {item.status === "PURCHASED" ||
           item.status === "DELIVERED" ? (
             <option value="DELIVERED">Sudah diserahkan</option>
@@ -78,7 +82,7 @@ export function ItemManagementForm({
           </label>
           <input
             defaultValue={item.finalUnitPrice ?? ""}
-            disabled={item.status === "DELIVERED"}
+            disabled={item.status === "DELIVERED" || paymentLocked}
             id={`final-price-${item.id}`}
             inputMode="numeric"
             min={0}
@@ -87,6 +91,13 @@ export function ItemManagementForm({
             required={targetStatus === "DELIVERED"}
             type="number"
           />
+          {paymentLocked ? (
+            <input
+              name="finalUnitPrice"
+              type="hidden"
+              value={item.finalUnitPrice ?? ""}
+            />
+          ) : null}
         </div>
       ) : (
         <input name="finalUnitPrice" type="hidden" value="" />
@@ -102,6 +113,11 @@ export function ItemManagementForm({
         >
           {state.message}
         </div>
+      ) : null}
+      {paymentLocked ? (
+        <p className="muted-copy">
+          Nominal dikunci selama bukti ditinjau atau sudah lunas.
+        </p>
       ) : null}
       {item.status !== "DELIVERED" ? (
         <button className="secondary-button" disabled={pending} type="submit">

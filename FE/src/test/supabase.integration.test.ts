@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
+import { calculatePaymentReconciliation } from "@/features/payments/queries";
 import type { Database } from "@/lib/supabase/database.types";
 
 const runIntegration = process.env.RUN_SUPABASE_INTEGRATION === "1";
@@ -544,5 +545,409 @@ describe.skipIf(!runIntegration)("local Supabase auth and RLS", () => {
       expect(requesterId).toBeTruthy();
     },
     30_000,
+  );
+
+  it(
+    "enforces private proof upload, buyer review, replacement, signed access, and reconciliation",
+    async () => {
+      const unique = `${Date.now().toString(36)}-phase4`;
+      const password = `Local-P4-${unique}-safe`;
+      const buyer = localClient();
+      const requester = localClient();
+      const otherRequester = localClient();
+      const otherBuyer = localClient();
+      const admin = localClient(supabaseServiceRoleKey);
+
+      const signups = await Promise.all([
+        buyer.auth.signUp({
+          email: `buyer-${unique}@example.com`,
+          password,
+          options: { data: { display_name: "Buyer Phase Empat" } },
+        }),
+        requester.auth.signUp({
+          email: `requester-${unique}@example.com`,
+          password,
+          options: { data: { display_name: "Requester Phase Empat" } },
+        }),
+        otherRequester.auth.signUp({
+          email: `other-requester-${unique}@example.com`,
+          password,
+          options: { data: { display_name: "Requester Lain" } },
+        }),
+        otherBuyer.auth.signUp({
+          email: `other-buyer-${unique}@example.com`,
+          password,
+          options: { data: { display_name: "Buyer Lain" } },
+        }),
+      ]);
+      for (const signup of signups) {
+        expect(signup.error).toBeNull();
+      }
+
+      const session = await buyer.rpc("create_titip_session", {
+        p_destination: "Kantin Pembayaran",
+        p_description: "Uji bukti privat",
+        p_order_deadline: new Date(Date.now() + 3_600_000).toISOString(),
+        p_estimated_departure_at: null,
+        p_payment_account_id: null,
+        p_payment_provider: "BCA",
+        p_payment_account_number: "1234567890",
+        p_payment_account_holder: "Buyer Phase Empat",
+      });
+      expect(session.error).toBeNull();
+
+      const requesterOrder = await requester.rpc("upsert_titip_order", {
+        p_session_id: session.data!,
+        p_items: [{ name: "Nasi pembayaran", quantity: 1 }],
+      });
+      const otherOrder = await otherRequester.rpc("upsert_titip_order", {
+        p_session_id: session.data!,
+        p_items: [{ name: "Minum pembayaran", quantity: 1 }],
+      });
+      expect(requesterOrder.error).toBeNull();
+      expect(otherOrder.error).toBeNull();
+
+      await buyer.rpc("transition_titip_session", {
+        p_session_id: session.data!,
+        p_target_status: "CLOSED",
+      });
+      await buyer.rpc("transition_titip_session", {
+        p_session_id: session.data!,
+        p_target_status: "SHOPPING",
+      });
+
+      const sessionItems = await buyer
+        .from("order_items")
+        .select("id, order_id")
+        .in("order_id", [requesterOrder.data!, otherOrder.data!]);
+      expect(sessionItems.error).toBeNull();
+      const requesterItemId = sessionItems.data?.find(
+        (item) => item.order_id === requesterOrder.data,
+      )?.id;
+      expect(requesterItemId).toBeTruthy();
+
+      for (const item of sessionItems.data ?? []) {
+        const price = item.order_id === requesterOrder.data ? 25_000 : 15_000;
+        const purchased = await buyer.rpc("update_titip_item", {
+          p_item_id: item.id,
+          p_target_status: "PURCHASED",
+          p_final_unit_price: price,
+        });
+        const delivered = await buyer.rpc("update_titip_item", {
+          p_item_id: item.id,
+          p_target_status: "DELIVERED",
+          p_final_unit_price: price,
+        });
+        expect(purchased.error).toBeNull();
+        expect(delivered.error).toBeNull();
+      }
+
+      const invalidMime = await requester.rpc("prepare_payment_proof", {
+        p_mime_type: "application/pdf",
+        p_order_id: requesterOrder.data!,
+        p_size_bytes: 4,
+      });
+      const oversized = await requester.rpc("prepare_payment_proof", {
+        p_mime_type: "image/jpeg",
+        p_order_id: requesterOrder.data!,
+        p_size_bytes: 5 * 1024 * 1024 + 1,
+      });
+      const anotherOrderUpload = await otherRequester.rpc(
+        "prepare_payment_proof",
+        {
+          p_mime_type: "image/jpeg",
+          p_order_id: requesterOrder.data!,
+          p_size_bytes: 4,
+        },
+      );
+      expect(invalidMime.error?.message).toContain("INVALID_PROOF_MIME");
+      expect(oversized.error?.message).toContain("INVALID_PROOF_SIZE");
+      expect(anotherOrderUpload.error?.message).toContain("FORBIDDEN");
+
+      const mismatched = await otherRequester.rpc(
+        "prepare_payment_proof",
+        {
+          p_mime_type: "image/jpeg",
+          p_order_id: otherOrder.data!,
+          p_size_bytes: 4,
+        },
+      );
+      expect(mismatched.error).toBeNull();
+      const mismatchedProof = mismatched.data![0];
+      const mismatchedUpload = await otherRequester.storage
+        .from("payment-proofs")
+        .upload(
+          mismatchedProof.object_path,
+          new Uint8Array([
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+          ]),
+          { contentType: "image/png", upsert: false },
+        );
+      expect(mismatchedUpload.error).toBeNull();
+      const mismatchedFinalize = await otherRequester.rpc(
+        "finalize_payment_proof",
+        { p_proof_id: mismatchedProof.proof_id },
+      );
+      expect(mismatchedFinalize.error?.message).toContain(
+        "PROOF_OBJECT_METADATA_MISMATCH",
+      );
+      await otherRequester.storage
+        .from("payment-proofs")
+        .remove([mismatchedProof.object_path]);
+      await otherRequester.rpc("discard_payment_proof", {
+        p_proof_id: mismatchedProof.proof_id,
+      });
+
+      const prepared = await requester.rpc("prepare_payment_proof", {
+        p_mime_type: "image/jpeg",
+        p_order_id: requesterOrder.data!,
+        p_size_bytes: 4,
+      });
+      expect(prepared.error).toBeNull();
+      const firstProof = prepared.data![0];
+      expect(firstProof.object_path).toMatch(
+        new RegExp(`^${requesterOrder.data}/[0-9a-f-]+\\.jpg$`),
+      );
+
+      const firstUpload = await requester.storage
+        .from("payment-proofs")
+        .upload(
+          firstProof.object_path,
+          new Uint8Array([0xff, 0xd8, 0xff, 0x00]),
+          { contentType: "image/jpeg", upsert: false },
+        );
+      expect(firstUpload.error).toBeNull();
+
+      const finalize = await requester.rpc("finalize_payment_proof", {
+        p_proof_id: firstProof.proof_id,
+      });
+      expect(finalize.error).toBeNull();
+
+      const submittedOrder = await requester
+        .from("orders")
+        .select("payment_status, payment_confirmed_at")
+        .eq("id", requesterOrder.data!)
+        .single();
+      expect(submittedOrder.data).toMatchObject({
+        payment_status: "PROOF_SUBMITTED",
+        payment_confirmed_at: null,
+      });
+
+      const rawPathRead = await requester
+        .from("payment_proofs")
+        .select("storage_path")
+        .eq("id", firstProof.proof_id);
+      expect(rawPathRead.error).not.toBeNull();
+
+      const requesterUrl = await requester.storage
+        .from("payment-proofs")
+        .createSignedUrl(firstProof.object_path, 1);
+      const buyerUrl = await buyer.storage
+        .from("payment-proofs")
+        .createSignedUrl(firstProof.object_path, 60);
+      const unrelatedUrl = await otherRequester.storage
+        .from("payment-proofs")
+        .createSignedUrl(firstProof.object_path, 60);
+      const unrelatedBuyerUrl = await otherBuyer.storage
+        .from("payment-proofs")
+        .createSignedUrl(firstProof.object_path, 60);
+
+      expect(requesterUrl.error).toBeNull();
+      expect(buyerUrl.error).toBeNull();
+      expect(unrelatedUrl.error).not.toBeNull();
+      expect(unrelatedBuyerUrl.error).not.toBeNull();
+
+      const signedFetch = await fetch(requesterUrl.data!.signedUrl);
+      expect(signedFetch.ok).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 1_500));
+      const expiredFetch = await fetch(requesterUrl.data!.signedUrl);
+      expect(expiredFetch.ok).toBe(false);
+
+      const publicUrl = requester.storage
+        .from("payment-proofs")
+        .getPublicUrl(firstProof.object_path);
+      const publicFetch = await fetch(publicUrl.data.publicUrl);
+      expect(publicFetch.ok).toBe(false);
+
+      const requesterReview = await requester.rpc("review_payment_proof", {
+        p_decision: "CONFIRM",
+        p_order_id: requesterOrder.data!,
+        p_rejection_reason: null,
+      });
+      const unrelatedReview = await otherBuyer.rpc("review_payment_proof", {
+        p_decision: "CONFIRM",
+        p_order_id: requesterOrder.data!,
+        p_rejection_reason: null,
+      });
+      expect(requesterReview.error?.message).toContain("FORBIDDEN");
+      expect(unrelatedReview.error?.message).toContain("FORBIDDEN");
+
+      const rejected = await buyer.rpc("review_payment_proof", {
+        p_decision: "REJECT",
+        p_order_id: requesterOrder.data!,
+        p_rejection_reason: "Nominal belum sesuai",
+      });
+      expect(rejected.error).toBeNull();
+
+      const rejectedState = await requester
+        .from("orders")
+        .select("payment_status, payment_rejection_reason")
+        .eq("id", requesterOrder.data!)
+        .single();
+      expect(rejectedState.data).toEqual({
+        payment_status: "PROOF_REJECTED",
+        payment_rejection_reason: "Nominal belum sesuai",
+      });
+
+      const replacement = await requester.rpc("prepare_payment_proof", {
+        p_mime_type: "image/png",
+        p_order_id: requesterOrder.data!,
+        p_size_bytes: 8,
+      });
+      expect(replacement.error).toBeNull();
+      const replacementProof = replacement.data![0];
+
+      const replacementUpload = await requester.storage
+        .from("payment-proofs")
+        .upload(
+          replacementProof.object_path,
+          new Uint8Array([
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+          ]),
+          { contentType: "image/png", upsert: false },
+        );
+      expect(replacementUpload.error).toBeNull();
+      const replacementFinalize = await requester.rpc(
+        "finalize_payment_proof",
+        { p_proof_id: replacementProof.proof_id },
+      );
+      expect(replacementFinalize.error).toBeNull();
+
+      const proofRows = await admin
+        .from("payment_proofs")
+        .select("id, is_active, submitted_at, rejected_at")
+        .eq("order_id", requesterOrder.data!)
+        .order("submitted_at");
+      expect(proofRows.error).toBeNull();
+      expect(proofRows.data).toHaveLength(2);
+      expect(
+        proofRows.data?.find((proof) => proof.id === firstProof.proof_id),
+      ).toMatchObject({ is_active: false });
+      expect(
+        proofRows.data?.find(
+          (proof) => proof.id === replacementProof.proof_id,
+        ),
+      ).toMatchObject({ is_active: true, rejected_at: null });
+
+      const confirmed = await buyer.rpc("review_payment_proof", {
+        p_decision: "CONFIRM",
+        p_order_id: requesterOrder.data!,
+        p_rejection_reason: null,
+      });
+      expect(confirmed.error).toBeNull();
+
+      const paidAmountMutation = await buyer.rpc("update_titip_item", {
+        p_item_id: requesterItemId!,
+        p_target_status: "DELIVERED",
+        p_final_unit_price: 40_000,
+      });
+      expect(paidAmountMutation.error?.message).toContain(
+        "PAYMENT_AMOUNT_LOCKED",
+      );
+
+      const finalOrders = await buyer
+        .from("orders")
+        .select(
+          "id, payment_status, payment_confirmed_at, order_items(quantity, final_unit_price, status)",
+        )
+        .eq("session_id", session.data!);
+      expect(finalOrders.error).toBeNull();
+      const reconciliation = calculatePaymentReconciliation(
+        (finalOrders.data ?? []).map((order) => ({
+          paymentStatus: order.payment_status,
+          total: order.order_items.reduce(
+            (total, item) =>
+              item.status === "PURCHASED" || item.status === "DELIVERED"
+                ? total + item.quantity * (item.final_unit_price ?? 0)
+                : total,
+            0,
+          ),
+        })),
+      );
+      expect(reconciliation).toMatchObject({
+        purchasedTotal: 40_000,
+        paidTotal: 25_000,
+        outstandingBalance: 15_000,
+        counts: { PAID: 1, UNPAID: 1 },
+      });
+      expect(
+        finalOrders.data?.find(
+          (order) => order.id === requesterOrder.data,
+        )?.payment_confirmed_at,
+      ).not.toBeNull();
+
+      const selfSession = await buyer.rpc("create_titip_session", {
+        p_destination: "Pembayaran sendiri",
+        p_description: null,
+        p_order_deadline: new Date(Date.now() + 3_600_000).toISOString(),
+        p_estimated_departure_at: null,
+        p_payment_account_id: null,
+        p_payment_provider: "BCA",
+        p_payment_account_number: "1234567890",
+        p_payment_account_holder: "Buyer Phase Empat",
+      });
+      const selfOrder = await buyer.rpc("upsert_titip_order", {
+        p_session_id: selfSession.data!,
+        p_items: [{ name: "Pesanan sendiri", quantity: 1 }],
+      });
+      await buyer.rpc("transition_titip_session", {
+        p_session_id: selfSession.data!,
+        p_target_status: "CLOSED",
+      });
+      await buyer.rpc("transition_titip_session", {
+        p_session_id: selfSession.data!,
+        p_target_status: "SHOPPING",
+      });
+      const selfItem = await buyer
+        .from("order_items")
+        .select("id")
+        .eq("order_id", selfOrder.data!)
+        .single();
+      await buyer.rpc("update_titip_item", {
+        p_item_id: selfItem.data!.id,
+        p_target_status: "PURCHASED",
+        p_final_unit_price: 10_000,
+      });
+      const selfPrepared = await buyer.rpc("prepare_payment_proof", {
+        p_mime_type: "image/jpeg",
+        p_order_id: selfOrder.data!,
+        p_size_bytes: 4,
+      });
+      await buyer.storage
+        .from("payment-proofs")
+        .upload(
+          selfPrepared.data![0].object_path,
+          new Uint8Array([0xff, 0xd8, 0xff, 0x00]),
+          { contentType: "image/jpeg", upsert: false },
+        );
+      await buyer.rpc("finalize_payment_proof", {
+        p_proof_id: selfPrepared.data![0].proof_id,
+      });
+      const lockedAmountDelivery = await buyer.rpc("update_titip_item", {
+        p_item_id: selfItem.data!.id,
+        p_target_status: "DELIVERED",
+        p_final_unit_price: 10_000,
+      });
+      expect(lockedAmountDelivery.error).toBeNull();
+      const selfReview = await buyer.rpc("review_payment_proof", {
+        p_decision: "CONFIRM",
+        p_order_id: selfOrder.data!,
+        p_rejection_reason: null,
+      });
+      expect(selfReview.error?.message).toContain(
+        "SELF_PAYMENT_REVIEW_FORBIDDEN",
+      );
+    },
+    60_000,
   );
 });

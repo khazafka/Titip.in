@@ -2,9 +2,9 @@
 
 This directory contains the Vercel-deployed Next.js App Router application.
 The current implementation includes the Phase 2 database/auth foundation and
-the verified Phase 3 core titip workflow.
+the verified Phase 3 core workflow and Phase 4 secure payment workflow.
 
-## Implemented through Phase 3
+## Implemented through Phase 4
 
 - Next.js 16 and React 19 application shell
 - strict TypeScript configuration
@@ -25,18 +25,24 @@ the verified Phase 3 core titip workflow.
 - deadline-safe submit/edit/cancel, purchase outcomes, final prices, totals,
   delivery, and completion
 - responsive core UI verified at mobile, tablet, and desktop widths
+- requester-only private proof upload/replacement with layered file validation
+- requester payment instructions with the immutable session account snapshot
+- buyer-only short-lived proof review, confirmation, and rejection controls
+- purchased/paid/outstanding totals and per-payment-state requester counts
+- locked submitted/paid amounts with unchanged-price delivery still available
+- responsive payment UI and real two-user Edge acceptance
 - unit, local Supabase integration, and Edge browser acceptance tests
 
 Next.js 16 renamed `middleware.ts` to `proxy.ts`. The project intentionally uses
 the current filename while fulfilling the PRD's middleware/auth-boundary role.
 
-## Not implemented in Phase 3
+## Not implemented in Phase 4
 
-Payment-account management UI, private payment-proof Storage/review,
-reconciliation, history search, reminders, Excel export, and AI inference
-remain incomplete. The database still denies direct workflow table mutations;
-the implemented Phase 3 actions use narrow authenticated PostgreSQL functions.
-See the root `README.md` for requirement-level status.
+Payment-account management UI, complete history/search, reminders, Excel
+export, and AI inference remain incomplete. The database still denies direct
+workflow table mutations; implemented core/payment actions use narrow
+authenticated PostgreSQL functions and private Storage policies. See the root
+`README.md` for requirement-level status.
 
 ## Local development
 

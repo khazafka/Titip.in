@@ -1,6 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/lib/supabase/database.types";
+import {
+  calculatePaymentReconciliation,
+  getPaymentProofSummary,
+  type PaymentQueryClient,
+} from "@/features/payments/queries";
 
 import type {
   ItemStatus,
@@ -113,6 +118,8 @@ type OrderRow = {
   requester_id: string;
   status: SessionOrder["status"];
   payment_status: SessionOrder["paymentStatus"];
+  payment_rejection_reason: string | null;
+  payment_confirmed_at: string | null;
   profiles: { display_name: string } | null;
   order_items: Array<{
     id: string;
@@ -146,6 +153,9 @@ function mapOrder(row: OrderRow): SessionOrder {
     requesterName: row.profiles?.display_name ?? "Pemesan",
     status: row.status,
     paymentStatus: row.payment_status,
+    paymentRejectionReason: row.payment_rejection_reason,
+    paymentConfirmedAt: row.payment_confirmed_at,
+    proof: null,
     items,
     total: calculateOrderTotal(items),
   };
@@ -178,7 +188,7 @@ export async function getSessionDetail(
   const ordersResponse = await client
     .from("orders")
     .select(
-      "id, requester_id, status, payment_status, profiles!orders_requester_id_fkey(display_name), order_items(id, name, quantity, notes, estimated_unit_price, final_unit_price, status)",
+      "id, requester_id, status, payment_status, payment_rejection_reason, payment_confirmed_at, profiles!orders_requester_id_fkey(display_name), order_items(id, name, quantity, notes, estimated_unit_price, final_unit_price, status)",
     )
     .eq("session_id", sessionId)
     .order("created_at", { ascending: true });
@@ -191,8 +201,30 @@ export async function getSessionDetail(
     sessionResponse.data as SummaryRow,
     currentUserId,
   );
-  const orders = (ordersResponse.data ?? []).map((row) =>
+  const mappedOrders = (ordersResponse.data ?? []).map((row) =>
     mapOrder(row as OrderRow),
+  );
+  const orders = await Promise.all(
+    mappedOrders.map(async (order) => {
+      const proofResult = await getPaymentProofSummary(
+        client as unknown as PaymentQueryClient,
+        order.id,
+      );
+
+      if (!proofResult.ok) {
+        return null;
+      }
+
+      return { ...order, proof: proofResult.proof };
+    }),
+  );
+
+  if (orders.some((order) => order === null)) {
+    return { ok: false, reason: "query" };
+  }
+
+  const authorizedOrders = orders.filter(
+    (order): order is SessionOrder => order !== null,
   );
 
   return {
@@ -200,12 +232,20 @@ export async function getSessionDetail(
     session: {
       ...summary,
       paymentProvider: sessionResponse.data.payment_provider_snapshot,
+      paymentAccountNumber:
+        sessionResponse.data.payment_account_number_snapshot,
       paymentAccountHolder:
         sessionResponse.data.payment_account_holder_snapshot,
-      orders,
+      orders: authorizedOrders,
       currentUserOrder:
-        orders.find((order) => order.requesterId === currentUserId) ?? null,
-      grandTotal: orders.reduce((total, order) => total + order.total, 0),
+        authorizedOrders.find(
+          (order) => order.requesterId === currentUserId,
+        ) ?? null,
+      grandTotal: authorizedOrders.reduce(
+        (total, order) => total + order.total,
+        0,
+      ),
+      reconciliation: calculatePaymentReconciliation(authorizedOrders),
     },
   };
 }

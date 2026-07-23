@@ -9,6 +9,8 @@ const expectedMigrations = [
   "20260723131200_profile_and_updated_at_triggers.sql",
   "20260723131300_initial_rls_policies.sql",
   "20260723144500_phase3_core_workflow.sql",
+  "20260723160000_phase4_payment_workflow.sql",
+  "20260723170000_phase4_payment_hardening.sql",
 ];
 
 function migration(name: string) {
@@ -16,7 +18,7 @@ function migration(name: string) {
 }
 
 describe("TitipTin migrations", () => {
-  it("contains only the approved timestamped migrations through Phase 3", () => {
+  it("contains only the approved timestamped migrations through Phase 4", () => {
     expect(
       readdirSync(migrationDirectory)
         .filter((name) => name.endsWith(".sql"))
@@ -137,5 +139,77 @@ describe("TitipTin migrations", () => {
     expect(workflow).not.toMatch(
       /grant\s+(insert|update|delete)[\s\S]*?public\.(titip_sessions|session_participants|orders|order_items)/,
     );
+  });
+
+  it("creates a private, policy-protected payment proof workflow", () => {
+    const payment = migration(expectedMigrations[5]);
+
+    expect(payment).toContain("insert into storage.buckets");
+    expect(payment).toContain("'payment-proofs'");
+    expect(payment).toContain("public = false");
+    expect(payment).toContain("file_size_limit = 5242880");
+    expect(payment).toContain(
+      "allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp']",
+    );
+    expect(payment).toContain(
+      "revoke select on table public.payment_proofs from authenticated",
+    );
+    expect(payment).not.toContain("create public url");
+
+    for (const policyName of [
+      "payment_proof_objects_insert_prepared",
+      "payment_proof_objects_select_involved",
+      "payment_proof_objects_delete_inactive",
+    ]) {
+      expect(payment).toContain(`create policy ${policyName}`);
+    }
+
+    for (const functionName of [
+      "prepare_payment_proof",
+      "discard_payment_proof",
+      "finalize_payment_proof",
+      "review_payment_proof",
+      "get_payment_proof_summary",
+    ]) {
+      expect(payment).toContain(
+        `create or replace function public.${functionName}`,
+      );
+      expect(payment).toMatch(
+        new RegExp(
+          `create or replace function public\\.${functionName}[\\s\\S]*?security definer\\s+set search_path = ''`,
+        ),
+      );
+      expect(payment).toMatch(
+        new RegExp(
+          `revoke all on function public\\.${functionName}\\([\\s\\S]*?from public, anon, authenticated`,
+        ),
+      );
+      expect(payment).toMatch(
+        new RegExp(
+          `grant execute on function public\\.${functionName}\\([\\s\\S]*?to authenticated`,
+        ),
+      );
+    }
+
+    expect(payment).toContain("auth.uid()");
+    expect(payment).toContain("'proof_submitted'::public.payment_status");
+    expect(payment).toContain("'proof_rejected'::public.payment_status");
+    expect(payment).toContain("'paid'::public.payment_status");
+    expect(payment).toContain("is_active = false");
+    expect(payment).toContain("message = 'self_payment_review_forbidden'");
+  });
+
+  it("rechecks stored proof metadata and freezes reconciled amounts", () => {
+    const hardening = migration(expectedMigrations[6]);
+
+    expect(hardening).toContain("proof_object_metadata_mismatch");
+    expect(hardening).toContain("object.metadata ->> 'mimetype'");
+    expect(hardening).toContain("object.metadata ->> 'size'");
+    expect(hardening).toContain(
+      "create trigger prevent_locked_payment_order_item_changes",
+    );
+    expect(hardening).toContain("'proof_submitted'::public.payment_status");
+    expect(hardening).toContain("'paid'::public.payment_status");
+    expect(hardening).toContain("payment_amount_locked");
   });
 });
