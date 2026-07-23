@@ -5,6 +5,15 @@ import { isAuthRoute, isProtectedRoute } from "@/lib/auth/routes";
 import { getPublicEnvironment } from "@/lib/env/public";
 import type { Database } from "@/lib/supabase/database.types";
 
+export function copyResponseCookies(
+  source: NextResponse,
+  target: NextResponse,
+) {
+  source.cookies.getAll().forEach((cookie) => {
+    target.cookies.set(cookie);
+  });
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
   const environment = getPublicEnvironment();
@@ -46,9 +55,7 @@ export async function updateSession(request: NextRequest) {
     );
 
     const redirectResponse = NextResponse.redirect(redirectUrl);
-    supabaseResponse.cookies.getAll().forEach(({ name, value }) => {
-      redirectResponse.cookies.set(name, value);
-    });
+    copyResponseCookies(supabaseResponse, redirectResponse);
     redirectResponse.headers.set("Cache-Control", "private, no-store");
 
     return redirectResponse;
@@ -60,9 +67,7 @@ export async function updateSession(request: NextRequest) {
     redirectUrl.search = "";
 
     const redirectResponse = NextResponse.redirect(redirectUrl);
-    supabaseResponse.cookies.getAll().forEach(({ name, value }) => {
-      redirectResponse.cookies.set(name, value);
-    });
+    copyResponseCookies(supabaseResponse, redirectResponse);
     redirectResponse.headers.set("Cache-Control", "private, no-store");
 
     return redirectResponse;

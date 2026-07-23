@@ -19,7 +19,10 @@ export type AuthClient = {
     signUp(input: {
       email: string;
       password: string;
-      options: { data: { display_name: string } };
+      options: {
+        data: { display_name: string };
+        emailRedirectTo: string;
+      };
     }): AuthResponse;
   };
 };
@@ -103,6 +106,7 @@ export async function handleLogin(
 export async function handleRegistration(
   client: AuthClient,
   formData: FormData,
+  emailRedirectTo: string,
 ): Promise<AuthHandlerResult> {
   const parsed = registrationSchema.safeParse({
     displayName: formData.get("displayName"),
@@ -122,6 +126,7 @@ export async function handleRegistration(
       data: {
         display_name: parsed.data.displayName,
       },
+      emailRedirectTo,
     },
   });
 

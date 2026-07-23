@@ -95,12 +95,16 @@ describe("handleRegistration", () => {
         password: "correct-horse",
         confirmPassword: "correct-horse",
       }),
+      "https://titiptin.example/auth/callback",
     );
 
     expect(client.auth.signUp).toHaveBeenCalledWith({
       email: "nadia@example.com",
       password: "correct-horse",
-      options: { data: { display_name: "Nadia" } },
+      options: {
+        data: { display_name: "Nadia" },
+        emailRedirectTo: "https://titiptin.example/auth/callback",
+      },
     });
     expect(result.redirectTo).toBe("/dashboard");
   });
@@ -121,6 +125,7 @@ describe("handleRegistration", () => {
         password: "correct-horse",
         confirmPassword: "correct-horse",
       }),
+      "https://titiptin.example/auth/callback",
     );
 
     expect(result.redirectTo).toBeUndefined();

@@ -1,20 +1,15 @@
-# Migration roadmap
+# Phase 2 migrations
 
-No database migration has been implemented or applied in Phase 1.
+These timestamped migrations use the current Supabase CLI workflow and have
+passed a clean local `db reset` plus `db lint --local`.
 
-Migrations will be created in this order:
+| File | Responsibility | Local status | Remote status |
+|---|---|---|---|
+| `20260723131000_extensions_and_status_enums.sql` | `pgcrypto` and four approved enums | Applied/verified | Not applied |
+| `20260723131100_core_schema.sql` | Seven core tables, checks, FKs, and indexes | Applied/verified | Not applied |
+| `20260723131200_profile_and_updated_at_triggers.sql` | Secure profile creation and timestamp triggers | Applied/verified | Not applied |
+| `20260723131300_initial_rls_policies.sql` | Explicit grants, all-table RLS, owner/involved-user reads | Applied/verified | Not applied |
 
-| Sequence | File | Responsibility | Current status |
-|---:|---|---|---|
-| 001 | `001_extensions_and_enums.sql` | Required extensions and status enums | Not Started |
-| 002 | `002_profiles_and_accounts.sql` | Profiles, reusable payment accounts, and profile trigger | Not Started |
-| 003 | `003_sessions_and_participants.sql` | Titip sessions and participant access records | Not Started |
-| 004 | `004_orders_and_items.sql` | Requester order containers and item records | Not Started |
-| 005 | `005_payment_proofs.sql` | Private proof metadata and active-proof constraints | Not Started |
-| 006 | `006_reminders.sql` | In-app reminders and deduplication state | Not Started |
-| 007 | `007_indexes_and_constraints.sql` | Cross-table constraints, indexes, and financial invariants | Not Started |
-| 008 | `008_rls_policies.sql` | Full-table Row-Level Security policies | Not Started |
-| 009 | `009_storage_policies.sql` | Private `payment-proofs` bucket and object policies | Not Started |
-
-Each migration must be reviewed and tested locally before any remote
-application. Remote application status belongs in the root `README.md`.
+Do not add reminders, Storage bucket/object policies, workflow mutation
+policies, export, or AI to this Phase 2 set. Each later migration must remain
+timestamped, reviewed, and locally tested before any remote application.

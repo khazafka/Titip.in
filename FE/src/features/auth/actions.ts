@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 
+import { getPublicEnvironment } from "@/lib/env/public";
 import { createClient } from "@/lib/supabase/server";
 
 import {
@@ -29,7 +30,16 @@ export async function registerAction(
   formData: FormData,
 ): Promise<AuthActionState> {
   const supabase = await createClient();
-  const result = await handleRegistration(supabase, formData);
+  const environment = getPublicEnvironment();
+  const emailRedirectTo = new URL(
+    "/auth/callback",
+    environment.NEXT_PUBLIC_APP_URL,
+  ).toString();
+  const result = await handleRegistration(
+    supabase,
+    formData,
+    emailRedirectTo,
+  );
 
   if (result.redirectTo) {
     redirect(result.redirectTo);

@@ -6,19 +6,22 @@ import type { Database } from "@/lib/supabase/database.types";
 const runIntegration = process.env.RUN_SUPABASE_INTEGRATION === "1";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+let clientSequence = 0;
 
-function localClient() {
-  if (!supabaseUrl || !supabaseAnonKey) {
+function localClient(key = supabaseAnonKey) {
+  if (!supabaseUrl || !key) {
     throw new Error(
-      "Local Supabase URL and anon key are required for integration tests.",
+      "Local Supabase URL and requested API key are required for integration tests.",
     );
   }
 
-  return createClient<Database>(supabaseUrl, supabaseAnonKey, {
+  return createClient<Database>(supabaseUrl, key, {
     auth: {
       autoRefreshToken: false,
       detectSessionInUrl: false,
       persistSession: false,
+      storageKey: `titiptin-integration-${clientSequence++}`,
     },
   });
 }
@@ -39,6 +42,8 @@ describe.skipIf(!runIntegration)("local Supabase auth and RLS", () => {
       const password = `Local-P0-${unique}-safe`;
       const first = localClient();
       const second = localClient();
+      const outsider = localClient();
+      const admin = localClient(supabaseServiceRoleKey);
 
       const firstSignup = await first.auth.signUp({
         email: firstEmail,
@@ -86,6 +91,15 @@ describe.skipIf(!runIntegration)("local Supabase auth and RLS", () => {
       expect(secondProfile.data?.display_name).toBe(
         secondEmail.split("@")[0],
       );
+
+      const outsiderSignup = await outsider.auth.signUp({
+        email: `phase2-${unique}-outsider@example.com`,
+        password,
+        options: { data: { display_name: "Pengguna Luar" } },
+      });
+
+      expect(outsiderSignup.error).toBeNull();
+      expect(outsiderSignup.data.user).not.toBeNull();
 
       const crossUserRead = await first
         .from("profiles")
@@ -162,6 +176,64 @@ describe.skipIf(!runIntegration)("local Supabase auth and RLS", () => {
 
       expect(prematureSessionInsert.data).toBeNull();
       expect(prematureSessionInsert.error).not.toBeNull();
+
+      const seededSession = await admin
+        .from("titip_sessions")
+        .insert({
+          buyer_id: firstUserId!,
+          destination: "Warung Kebijakan",
+          order_deadline: new Date(Date.now() + 3_600_000).toISOString(),
+          payment_provider_snapshot: "Bank Uji",
+          payment_account_number_snapshot: "1234567890",
+          payment_account_holder_snapshot: "Pemilik Diperbarui",
+        })
+        .select("id")
+        .single();
+
+      expect(seededSession.error).toBeNull();
+
+      const seededOrder = await admin
+        .from("orders")
+        .insert({
+          session_id: seededSession.data!.id,
+          requester_id: secondUserId!,
+        })
+        .select("id")
+        .single();
+
+      expect(seededOrder.error).toBeNull();
+
+      const seededItem = await admin
+        .from("order_items")
+        .insert({
+          order_id: seededOrder.data!.id,
+          name: "Item kebijakan",
+          quantity: 1,
+        })
+        .select("id")
+        .single();
+
+      expect(seededItem.error).toBeNull();
+
+      const requesterItems = await second
+        .from("order_items")
+        .select("id")
+        .eq("id", seededItem.data!.id);
+      const buyerItems = await first
+        .from("order_items")
+        .select("id")
+        .eq("id", seededItem.data!.id);
+      const outsiderItems = await outsider
+        .from("order_items")
+        .select("id")
+        .eq("id", seededItem.data!.id);
+
+      expect(requesterItems.error).toBeNull();
+      expect(requesterItems.data).toEqual([{ id: seededItem.data!.id }]);
+      expect(buyerItems.error).toBeNull();
+      expect(buyerItems.data).toEqual([{ id: seededItem.data!.id }]);
+      expect(outsiderItems.error).toBeNull();
+      expect(outsiderItems.data).toEqual([]);
 
       const signOut = await first.auth.signOut();
       const signedOutSession = await first.auth.getSession();

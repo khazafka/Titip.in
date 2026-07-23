@@ -12,7 +12,8 @@ erDiagram
     TITIP_SESSIONS ||--o{ ORDERS : contains
     ORDERS ||--|{ ORDER_ITEMS : contains
     ORDERS ||--o{ PAYMENT_PROOFS : has
-    PROFILES ||--o{ REMINDERS : receives
 ```
 
-This diagram is a target design, not evidence of an applied schema.
+This Phase 2 relationship set is applied and verified in the local Supabase
+database. The PRD's reminder relationship remains a deferred target and is not
+part of the current schema. No remote schema application is claimed.

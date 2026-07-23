@@ -20,4 +20,5 @@ Required controls:
 - never generate public URLs.
 
 **Implementation status:** Not Started. The bucket and policies do not exist as
-a result of Phase 1.
+required by the approved Phase 2 boundary; payment-proof metadata constraints
+do not imply that private object Storage is available.

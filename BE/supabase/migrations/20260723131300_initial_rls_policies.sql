@@ -133,13 +133,16 @@ using (
   exists (
     select 1
     from public.orders
+    where orders.id = order_items.order_id
+      and orders.requester_id = (select auth.uid())
+  )
+  or exists (
+    select 1
+    from public.orders
     join public.titip_sessions
       on titip_sessions.id = orders.session_id
     where orders.id = order_items.order_id
-      and (
-        orders.requester_id = (select auth.uid())
-        or titip_sessions.buyer_id = (select auth.uid())
-      )
+      and titip_sessions.buyer_id = (select auth.uid())
   )
 );
 

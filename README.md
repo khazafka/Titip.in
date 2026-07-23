@@ -329,6 +329,9 @@ Tests and tooling:
 Documentation:
 
 - `README.md`
+- `BE/README.md`, `BE/docs/data-model.md`, `BE/docs/erd.md`
+- `BE/docs/rls-matrix.md`, `BE/docs/deployment.md`
+- `BE/supabase/migrations/README.md`, `FE/README.md`
 - `TITIPTIN_PRD.md` is the sole, unchanged-content authoritative PRD; stale
   references to its former filename were removed.
 
@@ -341,7 +344,7 @@ Phase 2 verification on 2026-07-23:
 | `npm ci` | Passed in the isolated worktree |
 | `npm run lint` | Passed |
 | `npm run typecheck` | Passed with strict TypeScript |
-| `npm test` | Passed: 11 files and 51 unit/contract tests; the opt-in integration file is skipped in the unit run |
+| `npm test` | Passed: 12 files and 52 unit/contract tests; the opt-in integration file is skipped in the unit run |
 | `npm run test:integration` | Passed: 1 real local Supabase trigger/RLS scenario |
 | `npm run test:e2e` | Passed: 1 real Edge/Supabase auth and profile scenario |
 | `npm run build` | Passed; `/`, `/auth/callback`, `/dashboard`, `/login`, and `/register` built |
@@ -453,6 +456,10 @@ and every other P1/P2 feature were intentionally not created.
 - Proxy is only session refresh and optimistic routing; the protected layout
   revalidates claims and PostgreSQL RLS enforces row access.
 - Auth callback redirect destinations are restricted to internal paths.
+- Confirmation emails use the validated application origin plus
+  `/auth/callback`; local callback origins are explicitly allowlisted.
+- Proxy redirects preserve complete refreshed-cookie attributes, including
+  `HttpOnly`, `Secure`, `SameSite`, path, and lifetime values.
 - Registration metadata contains only a Zod-validated display name.
 - The profile trigger is `SECURITY DEFINER`, uses an empty `search_path`,
   strips control characters, validates length, and falls back to a safe email
@@ -466,8 +473,8 @@ and every other P1/P2 feature were intentionally not created.
 - Client update grants are column-scoped so profile IDs and payment-account
   ownership cannot be reassigned.
 - Local JWT-authenticated integration tests verify anonymous denial, owner
-  access, cross-user isolation, invalid-metadata fallback, and denied premature
-  session mutation.
+  access, cross-user isolation, invalid-metadata fallback, denied premature
+  session mutation, and requester/buyer/outsider item-read behavior.
 - Public payment-proof URLs are neither implemented nor documented as valid.
 - Private bucket, upload, signed-URL, bank-account, spreadsheet, and AI data
   boundaries are explicitly documented.
@@ -554,8 +561,11 @@ npm run verify
 
 `test:integration` requires a running local Supabase stack plus
 `RUN_SUPABASE_INTEGRATION=1`, `NEXT_PUBLIC_SUPABASE_URL`, and
-`NEXT_PUBLIC_SUPABASE_ANON_KEY`. `test:e2e` requires the frontend dev server and
-Microsoft Edge (or an adjusted Playwright browser configuration).
+`NEXT_PUBLIC_SUPABASE_ANON_KEY`. It also requires
+`SUPABASE_SERVICE_ROLE_KEY` only for administrative fixture seeding;
+application CRUD never uses that key.
+`test:e2e` requires the frontend dev server and Microsoft Edge (or an adjusted
+Playwright browser configuration).
 
 ### Backend
 
