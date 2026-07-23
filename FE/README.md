@@ -1,9 +1,10 @@
 # TitipTin Frontend
 
 This directory contains the Vercel-deployed Next.js App Router application.
-The current implementation is the Phase 1 foundation, not a completed product.
+The current implementation includes the Phase 2 database/auth foundation, not
+the complete titip workflow.
 
-## Implemented foundation
+## Implemented through Phase 2
 
 - Next.js 16 and React 19 application shell
 - strict TypeScript configuration
@@ -11,20 +12,24 @@ The current implementation is the Phase 1 foundation, not a completed product.
 - Vitest and Testing Library
 - responsive Indonesian landing shell
 - validated public and server-only environment boundaries
-- Supabase browser and server client factories
-- Next.js 16 `proxy.ts` session refresh boundary
-- authenticated callback route
-- protected dashboard layout
+- generated, typed Supabase browser/server/Proxy clients using the anon key
+- registration and login forms with Zod validation and stable error messages
+- logout action and email-confirmation callback redirect
+- Next.js 16 `proxy.ts` session refresh and optimistic routing
+- protected server layout that revalidates claims
+- authenticated, RLS-backed profile loading with loading/error states
+- responsive auth UI verified at mobile, tablet, and desktop widths
+- unit, local Supabase integration, and Edge browser acceptance tests
 
 Next.js 16 renamed `middleware.ts` to `proxy.ts`. The project intentionally uses
 the current filename while fulfilling the PRD's middleware/auth-boundary role.
 
-## Not implemented in Phase 1
+## Not implemented in Phase 2
 
-Registration, login forms, profiles, sessions, orders, payment accounts,
-payment-proof storage, reconciliation, history, reminders, Excel export, and AI
-inference remain incomplete. See the root `README.md` for requirement-level
-status.
+Session/order workflow actions, payment-account management UI, private
+payment-proof Storage, reconciliation, history, reminders, Excel export, and AI
+inference remain incomplete. The database intentionally denies unfinished
+workflow mutations. See the root `README.md` for requirement-level status.
 
 ## Local development
 
@@ -39,12 +44,15 @@ Available checks:
 npm run lint
 npm run typecheck
 npm test
+npm run test:integration
+npm run test:e2e
 npm run build
 npm run verify
 ```
 
 Do not expose `SUPABASE_SERVICE_ROLE_KEY` through browser code or a
-`NEXT_PUBLIC_` variable. It is not used by the Phase 1 application.
+`NEXT_PUBLIC_` variable. It is not used by the Phase 2 application; the local
+integration test uses it only for administrative fixture seeding.
 
 ## Vercel
 

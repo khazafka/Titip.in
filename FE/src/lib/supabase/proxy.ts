@@ -1,13 +1,24 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { isAuthRoute, isProtectedRoute } from "@/lib/auth/routes";
 import { getPublicEnvironment } from "@/lib/env/public";
+import type { Database } from "@/lib/supabase/database.types";
+
+export function copyResponseCookies(
+  source: NextResponse,
+  target: NextResponse,
+) {
+  source.cookies.getAll().forEach((cookie) => {
+    target.cookies.set(cookie);
+  });
+}
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
   const environment = getPublicEnvironment();
 
-  const supabase = createServerClient(
+  const supabase = createServerClient<Database>(
     environment.NEXT_PUBLIC_SUPABASE_URL,
     environment.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     {
@@ -15,7 +26,7 @@ export async function updateSession(request: NextRequest) {
         getAll() {
           return request.cookies.getAll();
         },
-        setAll(cookiesToSet, headers) {
+        setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value }) => {
             request.cookies.set(name, value);
           });
@@ -25,33 +36,44 @@ export async function updateSession(request: NextRequest) {
           cookiesToSet.forEach(({ name, value, options }) => {
             supabaseResponse.cookies.set(name, value, options);
           });
-
-          Object.entries(headers).forEach(([name, value]) => {
-            supabaseResponse.headers.set(name, value);
-          });
         },
       },
     },
   );
 
   const { data, error } = await supabase.auth.getClaims();
+  const isAuthenticated = !error && Boolean(data?.claims);
+  const pathname = request.nextUrl.pathname;
 
-  if (error || !data?.claims) {
+  if (!isAuthenticated && isProtectedRoute(pathname)) {
     const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/";
-    redirectUrl.searchParams.set("auth", "required");
-    redirectUrl.searchParams.set("next", request.nextUrl.pathname);
+    redirectUrl.pathname = "/login";
+    redirectUrl.search = "";
+    redirectUrl.searchParams.set(
+      "next",
+      `${request.nextUrl.pathname}${request.nextUrl.search}`,
+    );
 
     const redirectResponse = NextResponse.redirect(redirectUrl);
-    supabaseResponse.cookies.getAll().forEach(({ name, value }) => {
-      redirectResponse.cookies.set(name, value);
-    });
-    supabaseResponse.headers.forEach((value, name) => {
-      redirectResponse.headers.set(name, value);
-    });
+    copyResponseCookies(supabaseResponse, redirectResponse);
+    redirectResponse.headers.set("Cache-Control", "private, no-store");
 
     return redirectResponse;
   }
+
+  if (isAuthenticated && isAuthRoute(pathname)) {
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.pathname = "/dashboard";
+    redirectUrl.search = "";
+
+    const redirectResponse = NextResponse.redirect(redirectUrl);
+    copyResponseCookies(supabaseResponse, redirectResponse);
+    redirectResponse.headers.set("Cache-Control", "private, no-store");
+
+    return redirectResponse;
+  }
+
+  supabaseResponse.headers.set("Cache-Control", "private, no-store");
 
   return supabaseResponse;
 }

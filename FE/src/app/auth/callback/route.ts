@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     }
   }
 
-  const failureUrl = new URL("/", requestUrl.origin);
+  const failureUrl = new URL("/login", requestUrl.origin);
   failureUrl.searchParams.set("auth", "callback-error");
 
   return NextResponse.redirect(failureUrl);
