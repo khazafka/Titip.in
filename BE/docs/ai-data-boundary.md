@@ -13,4 +13,4 @@ When implemented:
 - AI never writes directly to Supabase,
 - manual ordering remains independent and available.
 
-No model, worker, prompt, or inference code exists in Phase 2.
+No model, worker, prompt, or inference code exists in Phase 4.

@@ -5,7 +5,7 @@ The approved bucket name is `payment-proofs`. It must be private.
 Approved object path:
 
 ```text
-{session_id}/{order_id}/{uploader_id}/{uuid}.{extension}
+{order_id}/{server_generated_proof_id}.{server_selected_extension}
 ```
 
 Required controls:
@@ -19,6 +19,25 @@ Required controls:
 - never expose raw storage paths in general queries,
 - never generate public URLs.
 
-**Implementation status:** Not Started. The bucket and policies do not exist as
-required by the approved Phase 2 boundary; payment-proof metadata constraints
-do not imply that private object Storage is available.
+**Implementation status:** Applied and verified locally in Phase 4.
+
+The migration creates `payment-proofs` with `public = false`, a 5 MiB object
+limit, and `image/jpeg`, `image/png`, and `image/webp` allowlisting. Application
+validation accepts JPG/JPEG as `image/jpeg`, PNG, and WebP, checks non-empty
+content and signatures, and does not trust the browser filename.
+
+Storage policies:
+
+- `payment_proof_objects_insert_prepared`: the authenticated order owner may
+  upload only the exact inactive path prepared for that user/order.
+- `payment_proof_objects_select_involved`: only the order requester or
+  corresponding session buyer may read an active submitted object.
+- `payment_proof_objects_delete_inactive`: the owner/uploader may clean up only
+  an inactive object.
+
+Raw paths are withheld by revoking authenticated table reads and returning a
+safe proof summary RPC. The server action authorizes through that summary and
+creates a 60-second signed URL with the caller's normal authenticated client.
+No public URL or service-role application client is used. Local acceptance
+proves requester/buyer access, unrelated-user denial, public URL denial, and
+signed URL expiry; hosted Storage remains unverified until project linkage.
