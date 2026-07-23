@@ -243,4 +243,306 @@ describe.skipIf(!runIntegration)("local Supabase auth and RLS", () => {
     },
     30_000,
   );
+
+  it(
+    "enforces the complete Phase 3 session, order, buyer, deadline, and participant workflow",
+    async () => {
+      const unique = `${Date.now().toString(36)}-phase3`;
+      const password = `Local-P3-${unique}-safe`;
+      const buyer = localClient();
+      const requester = localClient();
+      const outsider = localClient();
+      const admin = localClient(supabaseServiceRoleKey);
+
+      const buyerSignup = await buyer.auth.signUp({
+        email: `buyer-${unique}@example.com`,
+        password,
+        options: { data: { display_name: "Buyer Phase Tiga" } },
+      });
+      const requesterSignup = await requester.auth.signUp({
+        email: `requester-${unique}@example.com`,
+        password,
+        options: { data: { display_name: "Requester Phase Tiga" } },
+      });
+      const outsiderSignup = await outsider.auth.signUp({
+        email: `outsider-${unique}@example.com`,
+        password,
+        options: { data: { display_name: "Outsider Phase Tiga" } },
+      });
+
+      expect(buyerSignup.error).toBeNull();
+      expect(requesterSignup.error).toBeNull();
+      expect(outsiderSignup.error).toBeNull();
+
+      const buyerId = buyerSignup.data.user!.id;
+      const requesterId = requesterSignup.data.user!.id;
+      const futureDeadline = new Date(Date.now() + 3_600_000).toISOString();
+
+      const created = await buyer.rpc("create_titip_session", {
+        p_destination: "  Kantin Selatan  ",
+        p_description: "  Makan siang tim  ",
+        p_order_deadline: futureDeadline,
+        p_estimated_departure_at: null,
+        p_payment_account_id: null,
+        p_payment_provider: "BCA",
+        p_payment_account_number: "1234567890",
+        p_payment_account_holder: "Buyer Phase Tiga",
+      });
+
+      expect(created.error).toBeNull();
+      expect(created.data).toEqual(expect.any(String));
+      const sessionId = created.data!;
+
+      const snapshot = await buyer
+        .from("titip_sessions")
+        .select(
+          "buyer_id, destination, description, status, payment_provider_snapshot, payment_account_number_snapshot",
+        )
+        .eq("id", sessionId)
+        .single();
+
+      expect(snapshot.error).toBeNull();
+      expect(snapshot.data).toEqual({
+        buyer_id: buyerId,
+        destination: "Kantin Selatan",
+        description: "Makan siang tim",
+        status: "OPEN",
+        payment_provider_snapshot: "BCA",
+        payment_account_number_snapshot: "1234567890",
+      });
+
+      for (const client of [requester, outsider]) {
+        const activeRead = await client
+          .from("titip_sessions")
+          .select("id")
+          .eq("id", sessionId);
+        expect(activeRead.error).toBeNull();
+        expect(activeRead.data).toEqual([{ id: sessionId }]);
+      }
+
+      const visibleBuyerProfile = await requester
+        .from("profiles")
+        .select("display_name")
+        .eq("id", buyerId)
+        .single();
+      expect(visibleBuyerProfile.error).toBeNull();
+      expect(visibleBuyerProfile.data?.display_name).toBe("Buyer Phase Tiga");
+
+      const directSessionUpdate = await buyer
+        .from("titip_sessions")
+        .update({ destination: "Tidak boleh langsung" })
+        .eq("id", sessionId);
+      expect(directSessionUpdate.error).not.toBeNull();
+
+      const firstOrder = await requester.rpc("upsert_titip_order", {
+        p_session_id: sessionId,
+        p_items: [
+          {
+            name: "Nasi ayam",
+            quantity: 2,
+            notes: "Tidak pedas",
+            estimatedUnitPrice: 15000,
+          },
+          {
+            name: "Es teh",
+            quantity: 1,
+            notes: null,
+            estimatedUnitPrice: null,
+          },
+        ],
+      });
+      expect(firstOrder.error).toBeNull();
+      expect(firstOrder.data).toEqual(expect.any(String));
+      const orderId = firstOrder.data!;
+
+      const editedOrder = await requester.rpc("upsert_titip_order", {
+        p_session_id: sessionId,
+        p_items: [
+          {
+            name: "Nasi ayam",
+            quantity: 1,
+            notes: "Sambal terpisah",
+            estimatedUnitPrice: 15000,
+          },
+          {
+            name: "Jus alpukat",
+            quantity: 2,
+            notes: "",
+            estimatedUnitPrice: 12000,
+          },
+        ],
+      });
+      expect(editedOrder.error).toBeNull();
+      expect(editedOrder.data).toBe(orderId);
+
+      const editedItems = await requester
+        .from("order_items")
+        .select("id, name, quantity, notes, status")
+        .eq("order_id", orderId)
+        .order("name");
+      expect(editedItems.error).toBeNull();
+      expect(editedItems.data).toHaveLength(2);
+      expect(editedItems.data?.map(({ name, quantity, notes }) => ({
+        name,
+        quantity,
+        notes,
+      }))).toEqual([
+        { name: "Jus alpukat", quantity: 2, notes: null },
+        { name: "Nasi ayam", quantity: 1, notes: "Sambal terpisah" },
+      ]);
+
+      const outsiderCancel = await outsider.rpc("cancel_titip_order", {
+        p_order_id: orderId,
+      });
+      expect(outsiderCancel.error?.message).toContain("FORBIDDEN");
+
+      const outsiderClose = await outsider.rpc("transition_titip_session", {
+        p_session_id: sessionId,
+        p_target_status: "CLOSED",
+      });
+      expect(outsiderClose.error?.message).toContain("FORBIDDEN");
+
+      const close = await buyer.rpc("transition_titip_session", {
+        p_session_id: sessionId,
+        p_target_status: "CLOSED",
+      });
+      expect(close.error).toBeNull();
+
+      const lockedEdit = await requester.rpc("upsert_titip_order", {
+        p_session_id: sessionId,
+        p_items: [{ name: "Terlambat", quantity: 1 }],
+      });
+      expect(lockedEdit.error?.message).toContain("SESSION_NOT_OPEN");
+
+      const startShopping = await buyer.rpc("transition_titip_session", {
+        p_session_id: sessionId,
+        p_target_status: "SHOPPING",
+      });
+      expect(startShopping.error).toBeNull();
+
+      const itemRows = editedItems.data!;
+      const juice = itemRows.find((item) => item.name === "Jus alpukat")!;
+      const rice = itemRows.find((item) => item.name === "Nasi ayam")!;
+
+      const requesterItemMutation = await requester.rpc("update_titip_item", {
+        p_item_id: rice.id,
+        p_target_status: "PURCHASED",
+        p_final_unit_price: 18000,
+      });
+      expect(requesterItemMutation.error?.message).toContain("FORBIDDEN");
+
+      const purchased = await buyer.rpc("update_titip_item", {
+        p_item_id: rice.id,
+        p_target_status: "PURCHASED",
+        p_final_unit_price: 18000,
+      });
+      const unavailable = await buyer.rpc("update_titip_item", {
+        p_item_id: juice.id,
+        p_target_status: "UNAVAILABLE",
+        p_final_unit_price: null,
+      });
+      expect(purchased.error).toBeNull();
+      expect(unavailable.error).toBeNull();
+
+      const partialOrder = await buyer
+        .from("orders")
+        .select("status")
+        .eq("id", orderId)
+        .single();
+      expect(partialOrder.data?.status).toBe("PARTIALLY_PURCHASED");
+
+      const delivered = await buyer.rpc("update_titip_item", {
+        p_item_id: rice.id,
+        p_target_status: "DELIVERED",
+        p_final_unit_price: 18000,
+      });
+      expect(delivered.error).toBeNull();
+
+      const deliveredRows = await requester
+        .from("order_items")
+        .select("quantity, final_unit_price, status")
+        .eq("order_id", orderId);
+      expect(deliveredRows.error).toBeNull();
+      expect(
+        deliveredRows.data!.reduce(
+          (total, item) =>
+            item.status === "PURCHASED" || item.status === "DELIVERED"
+              ? total + item.quantity * (item.final_unit_price ?? 0)
+              : total,
+          0,
+        ),
+      ).toBe(18000);
+
+      const complete = await buyer.rpc("transition_titip_session", {
+        p_session_id: sessionId,
+        p_target_status: "COMPLETED",
+      });
+      expect(complete.error).toBeNull();
+
+      const participantHistoryRead = await requester
+        .from("titip_sessions")
+        .select("id, status")
+        .eq("id", sessionId);
+      const outsiderHistoryRead = await outsider
+        .from("titip_sessions")
+        .select("id")
+        .eq("id", sessionId);
+      expect(participantHistoryRead.data).toEqual([
+        { id: sessionId, status: "COMPLETED" },
+      ]);
+      expect(outsiderHistoryRead.data).toEqual([]);
+
+      const expiredSession = await admin
+        .from("titip_sessions")
+        .insert({
+          buyer_id: buyerId,
+          destination: "Sesi kedaluwarsa",
+          order_deadline: new Date(Date.now() - 60_000).toISOString(),
+          payment_provider_snapshot: "BCA",
+          payment_account_number_snapshot: "1234567890",
+          payment_account_holder_snapshot: "Buyer Phase Tiga",
+        })
+        .select("id")
+        .single();
+      expect(expiredSession.error).toBeNull();
+
+      const lateOrder = await requester.rpc("upsert_titip_order", {
+        p_session_id: expiredSession.data!.id,
+        p_items: [{ name: "Pesanan telat", quantity: 1 }],
+      });
+      expect(lateOrder.error?.message).toContain("DEADLINE_PASSED");
+
+      const cancelSession = await buyer.rpc("create_titip_session", {
+        p_destination: "Warung pembatalan",
+        p_description: null,
+        p_order_deadline: futureDeadline,
+        p_estimated_departure_at: null,
+        p_payment_account_id: null,
+        p_payment_provider: "BCA",
+        p_payment_account_number: "1234567890",
+        p_payment_account_holder: "Buyer Phase Tiga",
+      });
+      const cancellableOrder = await requester.rpc("upsert_titip_order", {
+        p_session_id: cancelSession.data!,
+        p_items: [{ name: "Batal dipesan", quantity: 1 }],
+      });
+      const cancelOwnOrder = await requester.rpc("cancel_titip_order", {
+        p_order_id: cancellableOrder.data!,
+      });
+      expect(cancelOwnOrder.error).toBeNull();
+
+      const cancelledState = await requester
+        .from("orders")
+        .select("status, order_items(status)")
+        .eq("id", cancellableOrder.data!)
+        .single();
+      expect(cancelledState.data?.status).toBe("CANCELLED");
+      expect(cancelledState.data?.order_items).toEqual([
+        { status: "CANCELLED" },
+      ]);
+
+      expect(requesterId).toBeTruthy();
+    },
+    30_000,
+  );
 });
