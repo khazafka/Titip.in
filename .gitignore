@@ -1,0 +1,36 @@
+# Dependencies and package-manager output
+node_modules/
+.npm/
+
+# Next.js and frontend build output
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Local environment files (examples remain committed)
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Supabase local runtime state
+BE/.branches/
+BE/.temp/
+BE/supabase/.branches/
+BE/supabase/.temp/
+
+# Local worktrees
+.worktrees/
+worktrees/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

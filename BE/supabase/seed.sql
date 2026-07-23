@@ -1,0 +1,3 @@
+-- Phase 1 intentionally contains no mock users, sessions, orders, or payments.
+-- Deterministic development seed data may be added after the core schema and
+-- Row-Level Security policies exist and can be verified together.
