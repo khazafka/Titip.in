@@ -14,6 +14,9 @@ erDiagram
     ORDERS ||--o{ PAYMENT_PROOFS : has
 ```
 
-This Phase 2 relationship set is applied and verified in the local Supabase
-database. The PRD's reminder relationship remains a deferred target and is not
-part of the current schema. No remote schema application is claimed.
+This Phase 3 relationship set is applied and verified in the local Supabase
+database. Atomic functions now create session participants, maintain the
+requester's single order container, and derive order state from items without
+adding tables or relationships. The PRD's reminder relationship remains a
+later target and is not part of the current schema. No remote schema application
+is claimed.
