@@ -1,7 +1,7 @@
 # Data model status
 
 The approved target model is defined in section 16 of
-`TITIPTIN_PRD.md`. The Phase 2 implementation contains:
+`TITIPTIN_PRD.md`. The Phase 3 implementation contains:
 
 - `profiles`
 - `payment_accounts`
@@ -17,7 +17,8 @@ Financial totals are derived from validated purchased items rather than trusted
 from client input.
 
 **Implementation status:** Applied and verified locally. The seven core tables,
-four enums, constraints, indexes, timestamp triggers, profile trigger, and
-initial RLS exist in timestamped migrations. The `reminders` target table is
-still in the PRD but was explicitly deferred from Phase 2. No remote database
-application is claimed.
+four enums, constraints, indexes, timestamp/profile triggers, RLS, and five
+atomic workflow functions exist in timestamped migrations. Order status is
+refreshed from item status after buyer mutations; line/requester/session totals
+remain derived rather than stored. The `reminders` target table is still in the
+PRD but is outside Phase 3. No remote database application is claimed.

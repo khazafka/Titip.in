@@ -1,10 +1,10 @@
 # TitipTin Frontend
 
 This directory contains the Vercel-deployed Next.js App Router application.
-The current implementation includes the Phase 2 database/auth foundation, not
-the complete titip workflow.
+The current implementation includes the Phase 2 database/auth foundation and
+the verified Phase 3 core titip workflow.
 
-## Implemented through Phase 2
+## Implemented through Phase 3
 
 - Next.js 16 and React 19 application shell
 - strict TypeScript configuration
@@ -18,18 +18,25 @@ the complete titip workflow.
 - Next.js 16 `proxy.ts` session refresh and optimistic routing
 - protected server layout that revalidates claims
 - authenticated, RLS-backed profile loading with loading/error states
-- responsive auth UI verified at mobile, tablet, and desktop widths
+- authenticated-only atomic session/order/lifecycle/item RPC actions
+- active-session dashboard and `/sessions` list
+- validated session creation with saved or session-specific payment details
+- session detail, repeatable manual order, and buyer management pages
+- deadline-safe submit/edit/cancel, purchase outcomes, final prices, totals,
+  delivery, and completion
+- responsive core UI verified at mobile, tablet, and desktop widths
 - unit, local Supabase integration, and Edge browser acceptance tests
 
 Next.js 16 renamed `middleware.ts` to `proxy.ts`. The project intentionally uses
 the current filename while fulfilling the PRD's middleware/auth-boundary role.
 
-## Not implemented in Phase 2
+## Not implemented in Phase 3
 
-Session/order workflow actions, payment-account management UI, private
-payment-proof Storage, reconciliation, history, reminders, Excel export, and AI
-inference remain incomplete. The database intentionally denies unfinished
-workflow mutations. See the root `README.md` for requirement-level status.
+Payment-account management UI, private payment-proof Storage/review,
+reconciliation, history search, reminders, Excel export, and AI inference
+remain incomplete. The database still denies direct workflow table mutations;
+the implemented Phase 3 actions use narrow authenticated PostgreSQL functions.
+See the root `README.md` for requirement-level status.
 
 ## Local development
 
@@ -51,7 +58,7 @@ npm run verify
 ```
 
 Do not expose `SUPABASE_SERVICE_ROLE_KEY` through browser code or a
-`NEXT_PUBLIC_` variable. It is not used by the Phase 2 application; the local
+`NEXT_PUBLIC_` variable. It is not used by the application; the local
 integration test uses it only for administrative fixture seeding.
 
 ## Vercel

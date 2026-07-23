@@ -8,14 +8,15 @@ const expectedMigrations = [
   "20260723131100_core_schema.sql",
   "20260723131200_profile_and_updated_at_triggers.sql",
   "20260723131300_initial_rls_policies.sql",
+  "20260723144500_phase3_core_workflow.sql",
 ];
 
 function migration(name: string) {
   return readFileSync(resolve(migrationDirectory, name), "utf8").toLowerCase();
 }
 
-describe("Phase 2 migrations", () => {
-  it("contains only the approved timestamped Phase 2 SQL migrations", () => {
+describe("TitipTin migrations", () => {
+  it("contains only the approved timestamped migrations through Phase 3", () => {
     expect(
       readdirSync(migrationDirectory)
         .filter((name) => name.endsWith(".sql"))
@@ -91,5 +92,50 @@ describe("Phase 2 migrations", () => {
         ),
       );
     }
+  });
+
+  it("exposes only hardened Phase 3 workflow functions for mutations", () => {
+    const workflow = migration(expectedMigrations[4]);
+
+    for (const functionName of [
+      "create_titip_session",
+      "upsert_titip_order",
+      "cancel_titip_order",
+      "transition_titip_session",
+      "update_titip_item",
+    ]) {
+      expect(workflow).toContain(
+        `create or replace function public.${functionName}`,
+      );
+      expect(workflow).toMatch(
+        new RegExp(
+          `revoke all on function public\\.${functionName}\\([\\s\\S]*?from public, anon, authenticated`,
+        ),
+      );
+      expect(workflow).toMatch(
+        new RegExp(
+          `grant execute on function public\\.${functionName}\\([\\s\\S]*?to authenticated`,
+        ),
+      );
+    }
+
+    expect(workflow.match(/security definer\s+set search_path = ''/g)).toHaveLength(
+      10,
+    );
+    expect(workflow).toContain("status = 'open'::public.session_status");
+    expect(workflow).toMatch(/order_deadline\s*<= now\(\)/);
+    expect(workflow).toContain("public.can_access_titip_session");
+    expect(workflow).not.toMatch(
+      /can_access_titip_session\s*\(\s*p_session_id uuid,\s*p_user_id uuid/i,
+    );
+    expect(workflow).not.toMatch(
+      /can_view_workflow_profile\s*\(\s*p_profile_id uuid,\s*p_viewer_id uuid/i,
+    );
+    expect(workflow).not.toMatch(
+      /can_read_titip_order\s*\(\s*p_order_id uuid,\s*p_user_id uuid/i,
+    );
+    expect(workflow).not.toMatch(
+      /grant\s+(insert|update|delete)[\s\S]*?public\.(titip_sessions|session_participants|orders|order_items)/,
+    );
   });
 });

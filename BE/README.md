@@ -4,17 +4,18 @@ This directory owns Supabase configuration, PostgreSQL migrations, Row-Level
 Security policies, private Storage policies, database functions, seed data, and
 backend operational documentation.
 
-## Phase 2 status
+## Phase 3 status
 
-Four timestamped migrations now create the approved Phase 2 database and
-authorization foundation. A clean local reset, schema lint, trigger tests, and
-JWT-authenticated RLS tests pass. No hosted project has been linked or migrated.
+Five timestamped migrations now create the approved database/auth foundation
+and Phase 3 workflow authorization. A clean local reset, schema lint, trigger
+tests, and JWT-authenticated RLS/workflow tests pass. No hosted project has been
+linked or migrated.
 
 The implementation contains exactly four status enums and seven application
 tables: `profiles`, `payment_accounts`, `titip_sessions`,
 `session_participants`, `orders`, `order_items`, and `payment_proofs`.
-`reminders`, Storage buckets/policies, export, AI, and P1/P2 work are absent by
-the approved Phase 2 boundary.
+`reminders`, Storage buckets/policies, payment-proof mutation, export, AI, and
+later-phase work are absent by the approved Phase 3 boundary.
 
 ## Migration order
 
@@ -22,9 +23,12 @@ the approved Phase 2 boundary.
 2. `20260723131100_core_schema.sql`
 3. `20260723131200_profile_and_updated_at_triggers.sql`
 4. `20260723131300_initial_rls_policies.sql`
+5. `20260723144500_phase3_core_workflow.sql`
 
-The final migration deliberately grants no authenticated mutation access to
-unfinished session, participant, order, item, or payment-proof workflows.
+The fifth migration adds RLS-safe shared reads plus five authenticated-only,
+identity-safe workflow functions. It deliberately adds no direct authenticated
+insert/update/delete grants to session, participant, order, item, or proof
+tables. Proof mutation remains unavailable.
 
 ## Local Supabase
 
@@ -57,4 +61,4 @@ Local startup does not apply anything to a hosted Supabase project.
 
 Private Storage is a later explicitly approved phase. Do not create the
 `payment-proofs` bucket or its object policies as part of this migration set.
-No remote project is linked in Phase 2.
+No remote project is linked in Phase 3.

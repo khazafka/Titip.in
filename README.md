@@ -10,12 +10,13 @@ results, and participants reconcile payment through private proof submission.
 `TITIPTIN_PRD.md` defines the required target state. This README
 is the living record of the state that actually exists.
 
-Current phase: **Phase 2 — Database and authentication**.
+Current phase: **Phase 3 — Core titip workflow**.
 
 The repository now provides a real Supabase-backed authentication flow, secure
-profile creation, protected routing, typed browser/server clients, the approved
-core schema, and initial least-privilege RLS. It does not yet provide a usable
-titip-session, order, payment-proof upload, reminder, export, or AI workflow.
+profile creation, protected routing, typed browser/server clients, authorized
+session/order operations, and a responsive session-to-delivery workflow. It
+does not yet provide payment-proof upload/review, reminder, history search,
+export, or AI workflows.
 
 ## Repository Structure
 
@@ -26,9 +27,9 @@ titip-session, order, payment-proof upload, reminder, export, or AI workflow.
 ├── docs/
 │   └── superpowers/plans/
 ├── FE/
-│   ├── e2e/                     # Real browser/Supabase auth acceptance test
-│   ├── src/app/                 # Landing, auth, and protected dashboard routes
-│   ├── src/features/            # Auth actions, validation, and profile loading
+│   ├── e2e/                     # Real Auth and core-workflow browser acceptance
+│   ├── src/app/                 # Landing, auth, dashboard, and session routes
+│   ├── src/features/            # Auth, profile, session, and order domains
 │   ├── src/lib/                 # Environment, routing, and typed Supabase clients
 │   ├── public/models/           # AI model policy; no model committed
 │   ├── package.json
@@ -36,7 +37,7 @@ titip-session, order, payment-proof upload, reminder, export, or AI workflow.
 └── BE/
     ├── supabase/
     │   ├── config.toml
-    │   ├── migrations/          # Timestamped Phase 2 schema, trigger, and RLS
+    │   ├── migrations/          # Schema, trigger, RLS, and workflow operations
     │   ├── functions/           # Roadmap only
     │   └── seed.sql             # Intentionally no mock data
     ├── docs/                    # Data, RLS, Storage, AI, deployment boundaries
@@ -218,27 +219,27 @@ real-data acceptance, and documentation checks pass.
 | FR-PROFILE-001 | Maintain one profile per authenticated user | P0 | Done | `profiles` has a 1:1 `auth.users` FK, secure creation trigger, owner RLS, authenticated loader, loading/error UI, and real local trigger/RLS/browser acceptance. |
 | FR-PROFILE-002 | Update display name | P1 | Not Started | No profile UI or data mutation exists. |
 | FR-PROFILE-003 | Manage optional payment accounts | P0 | In Progress | Completed: constrained table, one-default index, and owner-only CRUD RLS. Remaining: profile management UI, Zod validation, masking, and browser acceptance. |
-| FR-SESSION-001 | Create a titip session | P0 | In Progress | Completed: constrained `titip_sessions` table. Remaining: authorized insert/update policies, validation, action, and UI in Phase 3; mutation is intentionally denied now. |
-| FR-SESSION-002 | Store destination, deadline, buyer, status, and account snapshot | P0 | In Progress | Required columns, enum defaults, constraints, and timestamps exist. Remaining: authenticated creation flow and acceptance verification. |
-| FR-SESSION-003 | Support description and estimated departure time | P1 | Not Started | Columns exist as part of the approved core schema, but no P1 product behavior was implemented. |
-| FR-SESSION-004 | List active open sessions | P0 | Not Started | No session query or list UI exists. |
-| FR-SESSION-005 | Restrict lifecycle actions to the buyer | P0 | In Progress | Buyer-owned reads are enforced; all mutations remain denied. Explicit state-transition authorization is deferred to the Phase 3 workflow. |
-| FR-SESSION-006 | Reject order mutations after deadline | P0 | Not Started | No database or server deadline enforcement exists. |
-| FR-SESSION-007 | Preserve completed and cancelled sessions | P0 | Not Started | No persistence exists. |
-| FR-ORDER-001 | Create one multi-item order per requester/session | P0 | In Progress | The order/item tables and unique requester/session constraint exist. Authenticated mutation, form, and acceptance work remain. |
-| FR-ORDER-002 | Require item name and quantity | P0 | In Progress | Database constraints require trimmed item names and quantity 1–20. Zod/form validation and user-flow acceptance remain. |
-| FR-ORDER-003 | Support notes and estimated unit price | P1 | Not Started | No order item fields or UI exists. |
-| FR-ORDER-004 | Edit own order while the session is open | P0 | Not Started | No mutation or ownership enforcement exists. |
-| FR-ORDER-005 | Cancel own order while the session is open | P0 | Not Started | No mutation or ownership enforcement exists. |
-| FR-ORDER-006 | Let the buyer view non-cancelled orders | P0 | In Progress | Initial RLS lets a buyer read orders in owned sessions; status-filtered query and buyer UI remain. |
-| FR-ORDER-007 | Let the buyer update purchase status | P0 | Not Started | No status mutation or authorization exists. |
-| FR-ORDER-008 | Let the buyer enter final unit prices | P0 | Not Started | No price mutation or authorization exists. |
-| FR-ORDER-009 | Calculate final line and requester totals | P0 | Not Started | No validated calculation exists. |
-| FR-ORDER-010 | Let the buyer mark purchased items delivered | P0 | Not Started | No delivery mutation or authorization exists. |
+| FR-SESSION-001 | Create a titip session | P0 | Done | Authenticated Zod form calls an atomic identity-safe RPC, redirects to detail, and passes real browser/RLS acceptance. |
+| FR-SESSION-002 | Store destination, deadline, buyer, status, and account snapshot | P0 | Done | Database constraints plus the creation RPC derive the buyer, start `OPEN`, and copy validated payment details atomically. |
+| FR-SESSION-003 | Support description and estimated departure time | P1 | Done | Both optional fields are validated, persisted, rendered, and browser-accessible in the session flow. |
+| FR-SESSION-004 | List active open sessions | P0 | Done | Dashboard and `/sessions` show only RLS-readable `OPEN` sessions whose deadline is still in the future, with loading/error/empty states. |
+| FR-SESSION-005 | Restrict lifecycle actions to the buyer | P0 | Done | Buyer-only RPC enforces the approved forward transitions and timestamps; outsider denial passes real local integration. |
+| FR-SESSION-006 | Reject order mutations after deadline | P0 | Done | Atomic submit/edit/cancel RPCs recheck both `OPEN` and `order_deadline > now()`; late mutation denial passes real integration. |
+| FR-SESSION-007 | Preserve completed and cancelled sessions | P0 | Done | Lifecycle changes retain rows and participant access; completed-session requester access and outsider denial pass real integration. |
+| FR-ORDER-001 | Create one multi-item order per requester/session | P0 | Done | Responsive repeatable manual form and atomic RPC maintain one requester container with multiple items. |
+| FR-ORDER-002 | Require item name and quantity | P0 | Done | Zod and PostgreSQL enforce trimmed names plus integer quantity 1–20; form and real browser acceptance pass. |
+| FR-ORDER-003 | Support notes and estimated unit price | P1 | Done | Optional notes and non-negative integer estimated prices are editable, persisted, and shown to the buyer. |
+| FR-ORDER-004 | Edit own order while the session is open | P0 | Done | Owner-only atomic item replacement works only before close/deadline and passes browser plus RLS acceptance. |
+| FR-ORDER-005 | Cancel own order while the session is open | P0 | Done | Owner-only cancel atomically marks the order/items `CANCELLED` and is blocked after close/deadline. |
+| FR-ORDER-006 | Let the buyer view non-cancelled orders | P0 | Done | Buyer RLS and the responsive manage page expose requester-attributed raw orders/items for owned sessions. |
+| FR-ORDER-007 | Let the buyer update purchase status | P0 | Done | Buyer-only shopping RPC and controls support purchased/unavailable results; requester/outsider mutation denial passes. |
+| FR-ORDER-008 | Let the buyer enter final unit prices | P0 | Done | Buyer-only shopping control accepts non-negative integer unit prices and blocks delivery/completion when required prices are absent. |
+| FR-ORDER-009 | Calculate final line and requester totals | P0 | Done | UI derives quantity × final price only for purchased/delivered items; unavailable/cancelled items are excluded and real totals pass. |
+| FR-ORDER-010 | Let the buyer mark purchased items delivered | P0 | Done | Only purchased items with a final price may become delivered; derived order status/timestamp and requester visibility pass. |
 | FR-PAYMENT-ACCOUNT-001 | Save one or more payment accounts | P0 | In Progress | Constrained persistence and owner-only CRUD RLS pass local cross-user tests. Management UI, validation, and masking remain. |
-| FR-PAYMENT-ACCOUNT-002 | Select saved or session-specific account | P0 | Not Started | No session form or account query exists. |
-| FR-PAYMENT-ACCOUNT-003 | Snapshot selected account into the session | P0 | In Progress | Snapshot columns exist. Selection, authorized creation, and immutability workflow rules remain for Phase 3. |
-| FR-PAYMENT-ACCOUNT-004 | Mask account numbers outside payment instructions | P0 | Not Started | Security rule is documented; no product display exists. |
+| FR-PAYMENT-ACCOUNT-002 | Select saved or session-specific account | P0 | Done | Session creation reads owner-scoped saved accounts and always supports a complete session override. |
+| FR-PAYMENT-ACCOUNT-003 | Snapshot selected account into the session | P0 | Done | Creation RPC copies an owned saved account or validated override; no direct client update grant can mutate the snapshot. |
+| FR-PAYMENT-ACCOUNT-004 | Mask account numbers outside payment instructions | P0 | Done | Dashboard, cards, detail, and saved-account choice show only the last four digits; full details are not rendered in general views. |
 | FR-PAYMENT-001 | Upload one active proof image per order | P0 | In Progress | Metadata table and one-active-proof index exist. Private Storage, upload action/UI, and replacement workflow are explicitly deferred. |
 | FR-PAYMENT-002 | Accept JPG/JPEG/PNG/WebP up to 5 MB | P0 | In Progress | Database metadata constraints enforce JPEG/PNG/WebP and 5 MiB. Client/server content validation and real upload acceptance remain. |
 | FR-PAYMENT-003 | Store proof in a private Supabase bucket | P0 | Not Started | Bucket and Storage policies do not exist. |
@@ -252,7 +253,7 @@ real-data acceptance, and documentation checks pass.
 | FR-REMINDER-004 | Remind requesters when final prices are available | P1 | Not Started | No reminder derivation or UI exists. |
 | FR-REMINDER-005 | Support read/unread reminder state | P1 | Not Started | No reminder schema or mutation exists. |
 | FR-REMINDER-006 | Avoid duplicate active reminders | P1 | Not Started | No deduplication constraint or function exists. |
-| FR-HISTORY-001 | Preserve completed and cancelled records | P0 | Not Started | No session persistence exists. |
+| FR-HISTORY-001 | Preserve completed and cancelled records | P0 | Done | Completed/cancelled session, participant, order, and item rows remain persisted and authorized participants retain detail access. |
 | FR-HISTORY-002 | Show buyers complete owned-session history | P0 | Not Started | No history query, policy, or UI exists. |
 | FR-HISTORY-003 | Show requesters joined-session history | P1 | Not Started | No history query, policy, or UI exists. |
 | FR-HISTORY-004 | Show purchased, paid, and outstanding totals | P0 | Not Started | No reconciliation calculation exists. |
@@ -277,25 +278,22 @@ real-data acceptance, and documentation checks pass.
 
 ## Completed Work
 
-Phase 2 adds the following to the verified Phase 1 scaffold:
+Phase 3 adds the following to the verified Phase 2 foundation:
 
-- four timestamped, clean-reset-compatible Supabase migrations,
-- four approved status enums and exactly seven approved application tables,
-- generated TypeScript database types from the local database,
-- secure `auth.users` profile creation and shared `updated_at` triggers,
-- RLS enabled on all seven tables,
-- owner-only profile and payment-account policies,
-- narrowly scoped involved-user read policies for future workflow records,
-- no authenticated mutation grants for unfinished session/order/proof flows,
-- responsive `/register` and `/login` pages,
-- server actions using Supabase Auth through the anon-key SSR client,
-- Zod validation and stable Indonesian error messages,
-- login, registration, logout, confirmation, loading, and error states,
-- all-route Proxy session refresh plus protected-layout claim validation,
-- authenticated profile loading on `/dashboard`,
-- real local Supabase integration coverage for triggers and RLS,
-- real Edge browser acceptance for registration → profile → logout → protected
-  redirect → login.
+- a fifth clean-reset-compatible migration with recursive-RLS-safe read helpers,
+- five authenticated-only atomic workflow RPCs with empty `search_path`,
+- active/open, buyer, and participant read visibility without direct workflow
+  table mutation grants,
+- validated session creation with saved-account or session override snapshots,
+- responsive `/dashboard`, `/sessions`, `/sessions/new`, session detail, order,
+  and buyer-manage routes,
+- repeatable manual multi-item order submission, editing, and cancellation,
+- buyer-only session transitions, purchase outcomes, final prices, and delivery,
+- derived item lines, requester totals, session totals, and order statuses,
+- stable Indonesian validation/authorization/deadline/state feedback,
+- real local buyer/requester/outsider integration coverage,
+- real Edge acceptance for Auth and the complete session-to-delivery workflow,
+- no-overflow browser validation at 320, 768, and 1440 px.
 
 ### Changed files
 
@@ -305,53 +303,49 @@ Database:
 - `BE/supabase/migrations/20260723131100_core_schema.sql`
 - `BE/supabase/migrations/20260723131200_profile_and_updated_at_triggers.sql`
 - `BE/supabase/migrations/20260723131300_initial_rls_policies.sql`
+- `BE/supabase/migrations/20260723144500_phase3_core_workflow.sql`
 
 Frontend application:
 
-- `FE/src/app/(auth)/**`
-- `FE/src/app/(protected)/**`
-- `FE/src/app/auth/callback/route.ts`
-- `FE/src/app/page.tsx`, `FE/src/app/globals.css`
-- `FE/src/components/auth/**`
-- `FE/src/features/auth/**`, `FE/src/features/profile/**`
-- `FE/src/lib/auth/**`, `FE/src/lib/supabase/**`
-- `FE/proxy.ts`
+- `FE/src/app/(protected)/dashboard/**`
+- `FE/src/app/(protected)/sessions/**`
+- `FE/src/app/(protected)/layout.tsx`, `FE/src/app/globals.css`
+- `FE/src/components/sessions/**`, `FE/src/components/orders/**`
+- `FE/src/features/sessions/**`, `FE/src/features/orders/**`
+- `FE/src/lib/supabase/database.types.ts`
 
 Tests and tooling:
 
 - `FE/src/test/migrations.test.ts`
 - `FE/src/test/supabase.integration.test.ts`
 - `FE/e2e/auth.spec.ts`
-- `FE/playwright.config.ts`
-- `FE/vitest.config.ts`, `FE/src/test/setup.ts`
-- `FE/package.json`, `FE/package-lock.json`, `.gitignore`
+- `FE/e2e/core-workflow.spec.ts`
+- colocated session, order, and component tests
 
 Documentation:
 
-- `README.md`
-- `BE/README.md`, `BE/docs/data-model.md`, `BE/docs/erd.md`
-- `BE/docs/rls-matrix.md`, `BE/docs/deployment.md`
-- `BE/supabase/migrations/README.md`, `FE/README.md`
-- `TITIPTIN_PRD.md` is the sole, unchanged-content authoritative PRD; stale
-  references to its former filename were removed.
+- `README.md`, `FE/README.md`, `BE/README.md`
+- `BE/docs/data-model.md`, `BE/docs/erd.md`, `BE/docs/rls-matrix.md`
+- `BE/docs/deployment.md`, `BE/supabase/migrations/README.md`
+- Phase 3 design and implementation plan under `docs/superpowers/`.
 
 ## Verification Status
 
-Phase 2 verification on 2026-07-23:
+Phase 3 verification on 2026-07-23:
 
 | Check | Result |
 |---|---|
-| `npm ci` | Passed in the isolated worktree |
+| `npm ci` | Passed on the fresh Phase 3 branch |
 | `npm run lint` | Passed |
 | `npm run typecheck` | Passed with strict TypeScript |
-| `npm test` | Passed: 12 files and 52 unit/contract tests; the opt-in integration file is skipped in the unit run |
-| `npm run test:integration` | Passed: 1 real local Supabase trigger/RLS scenario |
-| `npm run test:e2e` | Passed: 1 real Edge/Supabase auth and profile scenario |
-| `npm run build` | Passed; `/`, `/auth/callback`, `/dashboard`, `/login`, and `/register` built |
-| `supabase db reset --local` | Passed; all four timestamped migrations applied from an empty database |
+| `npm test` | Passed: 20 files and 79 unit/contract tests; the 2 real integration scenarios remain opt-in |
+| `npm run test:integration` | Passed: 2 real local Supabase scenarios covering Phase 2 and Phase 3 Auth/RLS/workflow boundaries |
+| `npm run test:e2e` | Passed: 2 real Edge scenarios for Auth and the complete buyer/requester Phase 3 workflow |
+| `npm run build` | Passed; all auth/dashboard routes plus five session workflow routes built |
+| `supabase db reset --local` | Passed; all five timestamped migrations applied from an empty database |
 | `supabase db lint --local` | Passed with no schema errors |
 | Anonymous `GET /dashboard` | HTTP 307 to `/login?next=/dashboard` |
-| Responsive auth UI | Exact Playwright viewports visually checked at 320×900, 768×1024, and 1440×1000; no clipping or horizontal overflow |
+| Responsive core UI | Exact Playwright viewports checked at 320×900, 768×1024, and 1440×1000; no horizontal page overflow |
 | PRD/README FR comparison | Passed: 62 PRD IDs and 62 README IDs, no differences |
 | Local Supabase | Started successfully with Docker and used for migration, Auth, trigger, RLS, and browser tests |
 | `npm audit` | Attention required: 1 moderate and 2 high dependency findings; no forced breaking upgrade applied |
@@ -360,15 +354,9 @@ Phase 2 verification on 2026-07-23:
 
 ### P0
 
-- payment-account management UI and masking,
-- session creation and active-session list (the next incomplete P0 phase),
-- order submission, editing, and cancellation,
-- buyer session and item management,
-- final prices and delivery status,
-- payment-account snapshots,
+- payment-account management UI,
 - private payment-proof upload and confirmation,
 - history and reconciliation,
-- responsive core product UI,
 - continued README tracking.
 
 ### P1
@@ -410,9 +398,9 @@ multiple buyers, and real-time chat.
 P1 and P2 functional requirements remain approved and `Not Started`; they have
 not been silently removed or marked project-level deferred.
 
-For the approved Phase 2 boundary specifically, reminder tables and generation,
-the private Storage bucket and Storage policies, Excel export, AI integration,
-and every other P1/P2 feature were intentionally not created.
+For the approved Phase 3 boundary specifically, reminder tables and generation,
+the private Storage bucket and Storage policies, payment proof/review, history
+search, Excel export, and AI integration were intentionally not created.
 
 ## Known Issues
 
@@ -420,11 +408,11 @@ and every other P1/P2 feature were intentionally not created.
   current framework filename is used and documented.
 - Local Auth, profile, and RLS acceptance passes; hosted Supabase application
   and migration verification remain unperformed.
-- No private Storage bucket or Storage policy exists by explicit Phase 2
+- No private Storage bucket or Storage policy exists by explicit Phase 3
   instruction. The `payment_proofs` table stores metadata only.
-- Session, participant, order, item, and proof tables intentionally expose no
-  authenticated mutations yet. Phase 3 must add workflow-specific policies,
-  not permissive placeholders.
+- Workflow tables still expose no direct authenticated insert/update/delete
+  grants. Phase 3 mutations use five narrow authenticated-only PostgreSQL
+  functions; proof metadata remains read-only until Phase 4.
 - P1 `xlsx` and P2 `@huggingface/transformers` are intentionally not installed
   in Phase 2. Their latest packages introduced unused high-severity audit paths;
   they require a focused dependency and runtime review when their approved
@@ -468,13 +456,19 @@ and every other P1/P2 feature were intentionally not created.
   `authenticated`.
 - All seven application tables have RLS enabled and no anonymous grants.
 - Profile reads/updates and payment-account CRUD are owner-scoped.
-- Unfinished workflow tables grant authenticated users read only where an
-  involved-user policy exists; mutation grants and policies are absent.
+- Session/order tables grant authenticated reads only where active/open or
+  involved-user policies apply; direct mutation grants remain absent.
+- Five `SECURITY DEFINER` workflow functions use empty `search_path`, derive
+  identity from `auth.uid()`, and recheck ownership, status, and deadline.
+- Payment snapshots are created atomically and have no authenticated update
+  path.
+- Account numbers are masked in every Phase 3 general view.
 - Client update grants are column-scoped so profile IDs and payment-account
   ownership cannot be reassigned.
 - Local JWT-authenticated integration tests verify anonymous denial, owner
-  access, cross-user isolation, invalid-metadata fallback, denied premature
-  session mutation, and requester/buyer/outsider item-read behavior.
+  access, cross-user isolation, session snapshots, deadline locks, lifecycle
+  transitions, requester/buyer/outsider mutations, totals, and participant
+  history visibility.
 - Public payment-proof URLs are neither implemented nor documented as valid.
 - Private bucket, upload, signed-URL, bank-account, spreadsheet, and AI data
   boundaries are explicitly documented.
@@ -484,24 +478,23 @@ and every other P1/P2 feature were intentionally not created.
 ### Not yet implemented or remotely verified
 
 - hosted-project migration/Auth/RLS acceptance,
-- workflow-specific session/order mutation policies,
 - private `payment-proofs` bucket and object policies,
 - file MIME/size/content validation,
 - short-lived signed proof URLs,
-- server-controlled financial mutations,
-- account masking in real product views,
+- server-controlled payment verification mutations,
 - spreadsheet formula-injection protection,
 - remote security verification.
 
 ## Database Status
 
 - Supabase config: present and validated by the local CLI.
-- Application migrations: four timestamped migrations; clean local reset passed.
+- Application migrations: five timestamped migrations; clean local reset passed.
 - Enums: `session_status`, `order_status`, `item_status`, `payment_status`.
 - Tables: exactly `profiles`, `payment_accounts`, `titip_sessions`,
   `session_participants`, `orders`, `order_items`, and `payment_proofs`.
 - Profile trigger and timestamp functions: applied and integration-tested.
-- RLS: enabled on every table; initial policies applied and integration-tested.
+- RLS: enabled on every table; workflow read policies and five mutation RPCs
+  applied and integration-tested.
 - Storage bucket/policies: Not Started.
 - Seed data: intentionally empty.
 - Remote project linked: No.
@@ -510,15 +503,14 @@ and every other P1/P2 feature were intentionally not created.
 
 ## AI Integration Status
 
-AI is approved as P2 and is not implemented in Phase 2.
+AI is approved as P2 and is not implemented in Phase 3.
 
 - `@huggingface/transformers` is not installed yet; it will be selected and
   audited when P2 AI implementation begins.
 - No model is bundled or downloaded by the application.
 - No prompt, Web Worker, parser, preview, or inference path exists.
 - The approved browser-only data boundary is documented.
-- Manual ordering must be implemented before AI and remain independently
-  usable.
+- Manual ordering is independently usable and remains the authoritative path.
 
 ## Local Development
 
@@ -614,38 +606,27 @@ No hosted backend deployment has occurred.
 
 ## Latest Update
 
-**2026-07-23 — Phase 2 database and authentication**
+**2026-07-23 — Phase 3 core titip workflow**
 
-- Added exactly four approved enums and seven approved core tables.
-- Added secure profile and timestamp triggers plus least-privilege RLS.
-- Added real registration, login, logout, protected routing, and profile loading.
-- Added validation, pending/success/error states, generated database types, and
-  responsive auth pages.
-- Proved the migrations with a clean local reset and schema lint.
-- Proved Auth/profile/RLS with local integration and Edge browser acceptance.
-- Kept reminder generation, Storage, export, AI, and all other P1/P2 work out of
-  the Phase 2 implementation.
+- Added recursive-RLS-safe reads and five atomic authenticated workflow RPCs.
+- Added responsive active-list, creation, detail, requester-order, and
+  buyer-management pages.
+- Added validated multi-item submit/edit/cancel, strict deadlines, lifecycle
+  controls, purchase outcomes, final prices, totals, and delivery.
+- Proved buyer/requester/outsider boundaries with real local Supabase clients.
+- Proved the complete two-user flow and responsive widths in Edge.
+- Kept Storage/payment proof, reminders, history search, export, and AI out of
+  the Phase 3 boundary.
 
 Exact FR status changes:
 
-- `FR-AUTH-001`: `Not Started` → `Done`
-- `FR-AUTH-002`: `Not Started` → `Done`
-- `FR-AUTH-003`: `In Progress` → `Done`
-- `FR-PROFILE-001`: `Not Started` → `Done`
-- `FR-PROFILE-003`: `Not Started` → `In Progress`
-- `FR-SESSION-001`: `Not Started` → `In Progress`
-- `FR-SESSION-002`: `Not Started` → `In Progress`
-- `FR-SESSION-005`: `Not Started` → `In Progress`
-- `FR-ORDER-001`: `Not Started` → `In Progress`
-- `FR-ORDER-002`: `Not Started` → `In Progress`
-- `FR-ORDER-006`: `Not Started` → `In Progress`
-- `FR-PAYMENT-ACCOUNT-001`: `Not Started` → `In Progress`
-- `FR-PAYMENT-ACCOUNT-003`: `Not Started` → `In Progress`
-- `FR-PAYMENT-001`: `Not Started` → `In Progress`
-- `FR-PAYMENT-002`: `Not Started` → `In Progress`
-- `FR-PAYMENT-004`: `Not Started` → `In Progress`
-- `FR-PAYMENT-007`: `Not Started` → `In Progress`
+- `FR-SESSION-001` through `FR-SESSION-007`: `In Progress`/`Not Started` → `Done`
+- `FR-ORDER-001` through `FR-ORDER-010`: `In Progress`/`Not Started` → `Done`
+- `FR-PAYMENT-ACCOUNT-002`: `Not Started` → `Done`
+- `FR-PAYMENT-ACCOUNT-003`: `In Progress` → `Done`
+- `FR-PAYMENT-ACCOUNT-004`: `Not Started` → `Done`
+- `FR-HISTORY-001`: `Not Started` → `Done`
 
-The next incomplete P0 phase is Phase 3: authorized session creation and active
-session listing, followed by requester order submission/edit/cancellation and
-buyer workflow management.
+The next incomplete P0 phase is Phase 4: private payment-proof upload, buyer
+review/confirmation, amount owed, and basic reconciliation. Payment-account
+management UI remains a P0 prerequisite within that slice.

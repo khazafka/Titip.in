@@ -370,7 +370,58 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      can_access_titip_session: {
+        Args: { p_session_id: string }
+        Returns: boolean
+      }
+      can_read_titip_order: {
+        Args: { p_order_id: string }
+        Returns: boolean
+      }
+      can_view_workflow_profile: {
+        Args: { p_profile_id: string }
+        Returns: boolean
+      }
+      cancel_titip_order: {
+        Args: { p_order_id: string }
+        Returns: undefined
+      }
+      create_titip_session: {
+        Args: {
+          p_description: string | null
+          p_destination: string
+          p_estimated_departure_at: string | null
+          p_order_deadline: string
+          p_payment_account_holder: string | null
+          p_payment_account_id: string | null
+          p_payment_account_number: string | null
+          p_payment_provider: string | null
+        }
+        Returns: string
+      }
+      current_titip_user_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      transition_titip_session: {
+        Args: {
+          p_session_id: string
+          p_target_status: Database["public"]["Enums"]["session_status"]
+        }
+        Returns: undefined
+      }
+      update_titip_item: {
+        Args: {
+          p_final_unit_price: number | null
+          p_item_id: string
+          p_target_status: Database["public"]["Enums"]["item_status"]
+        }
+        Returns: undefined
+      }
+      upsert_titip_order: {
+        Args: { p_items: Json; p_session_id: string }
+        Returns: string
+      }
     }
     Enums: {
       item_status:
