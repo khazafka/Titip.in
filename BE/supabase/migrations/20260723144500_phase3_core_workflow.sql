@@ -9,8 +9,7 @@ as $$
 $$;
 
 create or replace function public.can_access_titip_session(
-  p_session_id uuid,
-  p_user_id uuid
+  p_session_id uuid
 )
 returns boolean
 language sql
@@ -19,27 +18,26 @@ security definer
 set search_path = ''
 as $$
   select
-    p_user_id is not null
+    auth.uid() is not null
     and exists (
       select 1
       from public.titip_sessions as session
       where session.id = p_session_id
         and (
-          session.buyer_id = p_user_id
+          session.buyer_id = auth.uid()
           or session.status = 'OPEN'::public.session_status
           or exists (
             select 1
             from public.session_participants as participant
             where participant.session_id = session.id
-              and participant.user_id = p_user_id
+              and participant.user_id = auth.uid()
           )
         )
     );
 $$;
 
 create or replace function public.can_view_workflow_profile(
-  p_profile_id uuid,
-  p_viewer_id uuid
+  p_profile_id uuid
 )
 returns boolean
 language sql
@@ -48,9 +46,9 @@ security definer
 set search_path = ''
 as $$
   select
-    p_viewer_id is not null
+    auth.uid() is not null
     and (
-      p_profile_id = p_viewer_id
+      p_profile_id = auth.uid()
       or exists (
         select 1
         from public.titip_sessions as session
@@ -62,7 +60,7 @@ as $$
         from public.session_participants as viewer_participant
         join public.session_participants as target_participant
           on target_participant.session_id = viewer_participant.session_id
-        where viewer_participant.user_id = p_viewer_id
+        where viewer_participant.user_id = auth.uid()
           and target_participant.user_id = p_profile_id
       )
       or exists (
@@ -71,20 +69,19 @@ as $$
         join public.orders as session_order
           on session_order.session_id = session.id
         where (
-          session.buyer_id = p_viewer_id
+          session.buyer_id = auth.uid()
           and session_order.requester_id = p_profile_id
         )
         or (
           session.buyer_id = p_profile_id
-          and session_order.requester_id = p_viewer_id
+          and session_order.requester_id = auth.uid()
         )
       )
     );
 $$;
 
 create or replace function public.can_read_titip_order(
-  p_order_id uuid,
-  p_user_id uuid
+  p_order_id uuid
 )
 returns boolean
 language sql
@@ -93,7 +90,7 @@ security definer
 set search_path = ''
 as $$
   select
-    p_user_id is not null
+    auth.uid() is not null
     and exists (
       select 1
       from public.orders as session_order
@@ -101,8 +98,8 @@ as $$
         on session.id = session_order.session_id
       where session_order.id = p_order_id
         and (
-          session_order.requester_id = p_user_id
-          or session.buyer_id = p_user_id
+          session_order.requester_id = auth.uid()
+          or session.buyer_id = auth.uid()
         )
     );
 $$;
@@ -172,7 +169,7 @@ on public.profiles
 for select
 to authenticated
 using (
-  public.can_view_workflow_profile(id, (select auth.uid()))
+  public.can_view_workflow_profile(id)
 );
 
 create policy titip_sessions_select_workflow
@@ -181,7 +178,7 @@ for select
 to authenticated
 using (
   status = 'OPEN'::public.session_status
-  or public.can_access_titip_session(id, (select auth.uid()))
+  or public.can_access_titip_session(id)
 );
 
 create or replace function public.create_titip_session(
@@ -640,22 +637,22 @@ $$;
 
 revoke all on function public.current_titip_user_id()
 from public, anon, authenticated;
-revoke all on function public.can_access_titip_session(uuid, uuid)
+revoke all on function public.can_access_titip_session(uuid)
 from public, anon, authenticated;
-revoke all on function public.can_view_workflow_profile(uuid, uuid)
+revoke all on function public.can_view_workflow_profile(uuid)
 from public, anon, authenticated;
-revoke all on function public.can_read_titip_order(uuid, uuid)
+revoke all on function public.can_read_titip_order(uuid)
 from public, anon, authenticated;
 revoke all on function public.refresh_titip_order_status(uuid)
 from public, anon, authenticated;
 
 grant execute on function public.current_titip_user_id()
 to authenticated;
-grant execute on function public.can_access_titip_session(uuid, uuid)
+grant execute on function public.can_access_titip_session(uuid)
 to authenticated;
-grant execute on function public.can_view_workflow_profile(uuid, uuid)
+grant execute on function public.can_view_workflow_profile(uuid)
 to authenticated;
-grant execute on function public.can_read_titip_order(uuid, uuid)
+grant execute on function public.can_read_titip_order(uuid)
 to authenticated;
 
 revoke all on function public.create_titip_session(

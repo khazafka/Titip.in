@@ -371,15 +371,15 @@ export type Database = {
     }
     Functions: {
       can_access_titip_session: {
-        Args: { p_session_id: string; p_user_id: string }
+        Args: { p_session_id: string }
         Returns: boolean
       }
       can_read_titip_order: {
-        Args: { p_order_id: string; p_user_id: string }
+        Args: { p_order_id: string }
         Returns: boolean
       }
       can_view_workflow_profile: {
-        Args: { p_profile_id: string; p_viewer_id: string }
+        Args: { p_profile_id: string }
         Returns: boolean
       }
       cancel_titip_order: {

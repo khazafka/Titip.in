@@ -126,6 +126,15 @@ describe("TitipTin migrations", () => {
     expect(workflow).toMatch(/order_deadline\s*<= now\(\)/);
     expect(workflow).toContain("public.can_access_titip_session");
     expect(workflow).not.toMatch(
+      /can_access_titip_session\s*\(\s*p_session_id uuid,\s*p_user_id uuid/i,
+    );
+    expect(workflow).not.toMatch(
+      /can_view_workflow_profile\s*\(\s*p_profile_id uuid,\s*p_viewer_id uuid/i,
+    );
+    expect(workflow).not.toMatch(
+      /can_read_titip_order\s*\(\s*p_order_id uuid,\s*p_user_id uuid/i,
+    );
+    expect(workflow).not.toMatch(
       /grant\s+(insert|update|delete)[\s\S]*?public\.(titip_sessions|session_participants|orders|order_items)/,
     );
   });
