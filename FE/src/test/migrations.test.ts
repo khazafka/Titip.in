@@ -195,5 +195,6 @@ describe("TitipTin migrations", () => {
     expect(payment).toContain("'proof_rejected'::public.payment_status");
     expect(payment).toContain("'paid'::public.payment_status");
     expect(payment).toContain("is_active = false");
+    expect(payment).toContain("message = 'self_payment_review_forbidden'");
   });
 });

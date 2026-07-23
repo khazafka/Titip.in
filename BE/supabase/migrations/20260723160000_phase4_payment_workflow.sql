@@ -422,6 +422,12 @@ begin
     raise exception using errcode = 'P0001', message = 'FORBIDDEN';
   end if;
 
+  if target_order.requester_id = acting_user_id then
+    raise exception using
+      errcode = 'P0001',
+      message = 'SELF_PAYMENT_REVIEW_FORBIDDEN';
+  end if;
+
   if target_order.payment_status <> 'PROOF_SUBMITTED'::public.payment_status then
     raise exception using errcode = 'P0001', message = 'INVALID_PAYMENT_STATE';
   end if;
