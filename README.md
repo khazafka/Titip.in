@@ -336,14 +336,14 @@ Phase 4 verification on 2026-07-23:
 |---|---|
 | `npm run lint` | Passed |
 | `npm run typecheck` | Passed with strict TypeScript |
-| `npm test` | Passed: 26 files and 97 unit/contract tests; 3 opt-in live tests skipped by design |
+| `npm test` | Passed: 26 files and 99 unit/contract tests; 3 opt-in live tests skipped by design |
 | `npm run test:integration` | Passed: 3 real local scenarios, including private upload/access/expiry/review/replacement/reconciliation |
 | `npm run test:e2e` | Passed: 3 Edge scenarios covering Auth, core titip, and the complete two-user payment workflow |
 | `npm run build` | Passed; all public, Auth, dashboard, session, order, manage, and payment-enhanced routes compiled |
 | `supabase db reset --local` | Passed; all seven timestamped migrations applied from an empty database |
 | `supabase db lint --local` | Passed with no schema errors |
 | Anonymous `GET /dashboard` | HTTP 307 to `/login?next=/dashboard` |
-| Responsive UI | Core widths remain covered at 320, 768, and 1440 px; payment flow passed at 390×844 without horizontal overflow |
+| Responsive UI | Core widths remain covered at 320, 768, and 1440 px; requester and buyer payment views passed at 390×844 without horizontal overflow |
 | PRD/README FR comparison | Passed: 62 PRD IDs and 62 README IDs, no differences |
 | Local Supabase | Used for migration, Auth, RLS, private Storage, signed URL, payment, and browser acceptance |
 | `npm audit` | Attention required: 1 moderate and 2 high dependency findings; no forced breaking upgrade applied |
