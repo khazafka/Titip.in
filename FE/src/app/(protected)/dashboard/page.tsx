@@ -1,66 +1,97 @@
-import { LogoutButton } from "@/components/auth/logout-button";
+import Link from "next/link";
+
+import { SessionCard } from "@/components/sessions/session-card";
 import {
   getProfileForUser,
   type ProfileQueryClient,
 } from "@/features/profile/get-profile";
-import { createClient } from "@/lib/supabase/server";
+import { getActiveSessions } from "@/features/sessions/queries";
+import { getWorkflowServerContext } from "@/features/sessions/server-context";
 
 export default async function DashboardPage() {
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.getClaims();
-  const claims = error ? null : data?.claims;
-  const userId =
-    typeof claims?.sub === "string" ? claims.sub : null;
+  const { supabase, userId, email } = await getWorkflowServerContext();
 
   if (!userId) {
     return (
-      <main className="dashboard-shell">
-        <section className="dashboard-card" role="alert">
+      <main className="app-main">
+        <section className="empty-state" role="alert">
           <p className="eyebrow">Sesi tidak tersedia</p>
           <h1>Profil belum dapat dimuat</h1>
-          <p>
-            Muat ulang halaman. Jika masalah berlanjut, masuk kembali ke akun
-            Anda.
-          </p>
+          <p>Muat ulang halaman atau masuk kembali ke akun Anda.</p>
         </section>
       </main>
     );
   }
 
-  // Keep the testable profile loader's intentionally narrow interface at this
-  // boundary. Supabase's recursive query-builder generic is otherwise too deep
-  // for TypeScript to compare structurally.
-  const profileClient = supabase as unknown as ProfileQueryClient;
-  const result = await getProfileForUser(profileClient, userId);
-  const email =
-    typeof claims?.email === "string" ? claims.email : "Email akun";
+  const profileResult = await getProfileForUser(
+    supabase as unknown as ProfileQueryClient,
+    userId,
+  );
+  const sessionsResult = await getActiveSessions(supabase, userId);
+  const sessions = sessionsResult.ok ? sessionsResult.sessions : [];
+  const ownedSessions = sessions.filter((session) => session.isOwned);
 
   return (
-    <main className="dashboard-shell">
-      <section className="dashboard-card">
-        <p className="eyebrow">Area terlindungi</p>
-        {result.ok ? (
-          <>
-            <h1>Halo, {result.profile.displayName}</h1>
-            <p className="dashboard-email">{email}</p>
-            <p>
-              Autentikasi dan profil Supabase Anda sudah terhubung. Fitur sesi
-              titip dan pesanan akan hadir pada fase P0 berikutnya.
-            </p>
-          </>
-        ) : (
-          <>
-            <h1>Profil belum dapat dimuat</h1>
-            <div className="form-alert form-alert-error" role="alert">
-              {result.reason === "missing"
-                ? "Profil akun tidak ditemukan. Hubungi pengelola aplikasi."
-                : "Terjadi gangguan saat memuat profil. Coba muat ulang halaman."}
-            </div>
-          </>
-        )}
-        <div className="dashboard-actions">
-          <LogoutButton />
+    <main className="app-main">
+      <section className="dashboard-hero">
+        <div>
+          <p className="eyebrow">Dashboard titip</p>
+          <h1>
+            Halo,{" "}
+            {profileResult.ok ? profileResult.profile.displayName : "rekan"}
+          </h1>
+          <p>{email}</p>
         </div>
+        <Link className="primary-button" href="/sessions/new">
+          Buat sesi titip
+        </Link>
+      </section>
+
+      <section aria-label="Ringkasan sesi" className="metric-grid">
+        <article>
+          <span>{sessions.length}</span>
+          <p>Sesi aktif</p>
+        </article>
+        <article>
+          <span>{ownedSessions.length}</span>
+          <p>Sesi aktif milik Anda</p>
+        </article>
+        <article>
+          <span>{sessions.length - ownedSessions.length}</span>
+          <p>Sesi untuk dipesan</p>
+        </article>
+      </section>
+
+      <section className="content-section">
+        <div className="section-heading">
+          <div>
+            <p className="section-kicker">Pesan sebelum terlambat</p>
+            <h2>Sesi terbuka</h2>
+          </div>
+          <Link className="text-link" href="/sessions">
+            Lihat semua
+          </Link>
+        </div>
+
+        {!sessionsResult.ok ? (
+          <div className="form-alert form-alert-error" role="alert">
+            Sesi aktif belum dapat dimuat. Coba muat ulang halaman.
+          </div>
+        ) : sessions.length ? (
+          <div className="session-grid">
+            {sessions.slice(0, 6).map((session) => (
+              <SessionCard key={session.id} session={session} />
+            ))}
+          </div>
+        ) : (
+          <div className="empty-state compact-empty">
+            <h2>Belum ada sesi terbuka</h2>
+            <p>Jadilah pembeli pertama dan buka pesanan untuk rekan kerja.</p>
+            <Link className="secondary-button" href="/sessions/new">
+              Buat sesi pertama
+            </Link>
+          </div>
+        )}
       </section>
     </main>
   );
