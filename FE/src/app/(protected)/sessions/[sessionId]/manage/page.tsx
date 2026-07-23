@@ -2,11 +2,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
+import { PaymentReviewCard } from "@/components/payments/payment-review-card";
 import {
   ItemManagementForm,
   SessionTransitionControls,
 } from "@/components/orders/item-management-form";
 import { updateItemAction } from "@/features/orders/actions";
+import {
+  getPaymentProofUrlAction,
+  reviewPaymentProofAction,
+} from "@/features/payments/actions";
 import { transitionSessionAction } from "@/features/sessions/actions";
 import {
   currencyFormatter,
@@ -63,24 +68,83 @@ export default async function SessionManagePage({
 
       <section className="metric-grid">
         <article>
-          <span>{session.orders.length}</span>
-          <p>Pemesan</p>
-        </article>
-        <article>
-          <span>
-            {session.orders.reduce(
-              (count, order) => count + order.items.length,
-              0,
+          <span className="metric-currency">
+            {currencyFormatter.format(
+              session.reconciliation.purchasedTotal,
             )}
           </span>
-          <p>Item mentah</p>
+          <p>Total pembelian</p>
         </article>
         <article>
           <span className="metric-currency">
-            {currencyFormatter.format(session.grandTotal)}
+            {currencyFormatter.format(session.reconciliation.paidTotal)}
           </span>
-          <p>Total akhir</p>
+          <p>Sudah dikonfirmasi</p>
         </article>
+        <article>
+          <span className="metric-currency">
+            {currencyFormatter.format(
+              session.reconciliation.outstandingBalance,
+            )}
+          </span>
+          <p>Belum terbayar</p>
+        </article>
+      </section>
+
+      <section className="content-section">
+        <div className="section-heading">
+          <div>
+            <p className="section-kicker">Rekonsiliasi pembayaran</p>
+            <h2>Status pembayaran per pemesan</h2>
+          </div>
+          <span>{session.reconciliation.requesterCount} pemesan</span>
+        </div>
+
+        <div className="payment-count-grid">
+          <article>
+            <strong>{session.reconciliation.counts.UNPAID}</strong>
+            <span>Belum dibayar</span>
+          </article>
+          <article>
+            <strong>
+              {session.reconciliation.counts.PROOF_SUBMITTED}
+            </strong>
+            <span>Menunggu tinjauan</span>
+          </article>
+          <article>
+            <strong>{session.reconciliation.counts.PROOF_REJECTED}</strong>
+            <span>Bukti ditolak</span>
+          </article>
+          <article>
+            <strong>{session.reconciliation.counts.PAID}</strong>
+            <span>Lunas</span>
+          </article>
+        </div>
+
+        <div className="payment-review-grid">
+          {session.orders
+            .filter((order) => order.total > 0)
+            .map((order) =>
+              order.requesterId === userId ? (
+                <article className="payment-review-card" key={order.id}>
+                  <h3>{order.requesterName}</h3>
+                  <p className="muted-copy">
+                    Pembeli tidak dapat meninjau pembayaran miliknya sendiri.
+                  </p>
+                </article>
+              ) : (
+                <PaymentReviewCard
+                  action={reviewPaymentProofAction}
+                  amountOwed={order.total}
+                  getProofUrl={getPaymentProofUrlAction}
+                  key={order.id}
+                  orderId={order.id}
+                  paymentStatus={order.paymentStatus}
+                  requesterName={order.requesterName}
+                />
+              ),
+            )}
+        </div>
       </section>
 
       <section className="content-section">

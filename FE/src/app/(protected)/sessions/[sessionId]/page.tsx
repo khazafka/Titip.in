@@ -2,6 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
+import { PaymentProofForm } from "@/components/payments/payment-proof-form";
+import { uploadPaymentProofAction } from "@/features/payments/actions";
+import { paymentStatusLabel } from "@/features/payments/presentation";
 import {
   currencyFormatter,
   dateTimeFormatter,
@@ -182,6 +185,75 @@ export default async function SessionDetailPage({
           )}
         </article>
       </section>
+
+      {currentOrder && currentOrder.total > 0 ? (
+        <section className="content-section payment-instructions-section">
+          <div className="section-heading">
+            <div>
+              <p className="section-kicker">Pembayaran pesanan saya</p>
+              <h2>Instruksi dan bukti pembayaran</h2>
+            </div>
+            <span
+              className={`status-pill payment-${currentOrder.paymentStatus.toLowerCase()}`}
+            >
+              {paymentStatusLabel[currentOrder.paymentStatus]}
+            </span>
+          </div>
+
+          <div className="payment-workflow-grid">
+            <article className="payment-instructions-card">
+              <p className="sensitive-section-label">
+                Detail lengkap hanya di bagian pembayaran
+              </p>
+              <dl className="detail-list">
+                <div>
+                  <dt>Jumlah yang harus dibayar</dt>
+                  <dd className="payment-amount">
+                    {currencyFormatter.format(currentOrder.total)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Penyedia</dt>
+                  <dd>{session.paymentProvider}</dd>
+                </div>
+                <div>
+                  <dt>Nomor rekening</dt>
+                  <dd className="account-number">
+                    {session.paymentAccountNumber}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Atas nama</dt>
+                  <dd>{session.paymentAccountHolder}</dd>
+                </div>
+              </dl>
+            </article>
+
+            <article className="payment-upload-card">
+              <h3>
+                {currentOrder.paymentStatus === "PROOF_REJECTED"
+                  ? "Ganti bukti pembayaran"
+                  : "Bukti pembayaran"}
+              </h3>
+              {currentOrder.paymentStatus === "UNPAID" ||
+              currentOrder.paymentStatus === "PROOF_REJECTED" ? (
+                <PaymentProofForm
+                  action={uploadPaymentProofAction}
+                  orderId={currentOrder.id}
+                  paymentStatus={currentOrder.paymentStatus}
+                  rejectionReason={currentOrder.paymentRejectionReason}
+                />
+              ) : (
+                <p className="muted-copy">
+                  {currentOrder.paymentStatus === "PAID"
+                    ? "Pembeli telah mengonfirmasi pembayaran ini."
+                    : "Bukti sudah terkirim. Tunggu pembeli meninjau sebelum mengirim bukti lain."}
+                </p>
+              )}
+            </article>
+          </div>
+        </section>
+      ) : null}
 
       {session.isOwned ? (
         <section className="content-section">
