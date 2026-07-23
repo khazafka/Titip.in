@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function Home() {
   return (
     <main className="landing">
@@ -8,7 +10,14 @@ export default function Home() {
           </span>
           <span>TitipTin</span>
         </a>
-        <span className="phase-badge">Fase 1</span>
+        <div className="nav-actions">
+          <Link className="nav-login" href="/login">
+            Masuk
+          </Link>
+          <Link className="primary-button nav-register" href="/register">
+            Buat akun
+          </Link>
+        </div>
       </nav>
 
       <section className="hero" id="top">
@@ -19,13 +28,21 @@ export default function Home() {
             Fondasi aman untuk mengelola sesi titip, pesanan, pembayaran, dan
             rekonsiliasi dalam satu alur yang dapat ditelusuri.
           </p>
+          <div className="hero-actions">
+            <Link className="primary-button" href="/register">
+              Mulai sekarang
+            </Link>
+            <Link className="secondary-button" href="/login">
+              Saya sudah punya akun
+            </Link>
+          </div>
           <div className="phase-notice" role="status">
             <span className="phase-notice-dot" aria-hidden="true" />
             <div>
-              <strong>Fondasi proyek</strong>
+              <strong>Fondasi akun tersedia</strong>
               <p>
-                Scaffold telah disiapkan; fitur utama masih menunggu
-                implementasi dan konfigurasi Supabase.
+                Registrasi, login, profil, dan batas akses dasar telah
+                diimplementasikan dengan Supabase; fitur sesi masih menyusul.
               </p>
             </div>
           </div>
@@ -34,7 +51,7 @@ export default function Home() {
         <div className="workflow-card" aria-label="Alur kerja TitipTin">
           <div className="workflow-card-header">
             <span>Alur utama</span>
-            <span className="workflow-status">Direncanakan</span>
+            <span className="workflow-status">Fondasi aktif</span>
           </div>
           <ol className="workflow-list">
             <li>
@@ -97,7 +114,7 @@ export default function Home() {
 
       <footer>
         <span>TitipTin</span>
-        <span>Scaffold proyek · 23 Juli 2026</span>
+        <span>Fondasi autentikasi · 23 Juli 2026</span>
       </footer>
     </main>
   );
