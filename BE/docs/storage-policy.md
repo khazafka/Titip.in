@@ -38,6 +38,13 @@ Storage policies:
 Raw paths are withheld by revoking authenticated table reads and returning a
 safe proof summary RPC. The server action authorizes through that summary and
 creates a 60-second signed URL with the caller's normal authenticated client.
-No public URL or service-role application client is used. Local acceptance
-proves requester/buyer access, unrelated-user denial, public URL denial, and
-signed URL expiry; hosted Storage remains unverified until project linkage.
+Proof activation rechecks stored object MIME/size metadata against the prepared
+record. No public URL or service-role application client is used. Local
+acceptance proves requester/buyer access, unrelated-user denial, metadata
+mismatch denial, public URL denial, and signed URL expiry; hosted Storage
+remains unverified until project linkage.
+
+Application server validation additionally checks image signatures. Supabase
+Storage itself enforces declared MIME/size but does not inspect file magic bytes
+for a direct authenticated API caller that spoofs an allowed content type; this
+residual content-inspection limitation is documented for production hardening.

@@ -22,6 +22,8 @@ workflow functions, and five payment functions exist in timestamped migrations.
 Order status is refreshed from item status after buyer mutations;
 line/requester/session/reconciliation totals remain derived rather than stored.
 Payment-proof metadata tracks one active proof and submission/rejection/
-verification timestamps while its private object stays in Storage. The
-`reminders` target table is still in the PRD but is outside Phase 4. No remote
-database application is claimed.
+verification timestamps while its private object stays in Storage. Stored
+object MIME/size is rebound at activation, and total-affecting item changes are
+blocked while payment is under review or paid. The `reminders` target table is
+still in the PRD but is outside Phase 4. No remote database application is
+claimed.

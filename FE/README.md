@@ -29,6 +29,7 @@ the verified Phase 3 core workflow and Phase 4 secure payment workflow.
 - requester payment instructions with the immutable session account snapshot
 - buyer-only short-lived proof review, confirmation, and rejection controls
 - purchased/paid/outstanding totals and per-payment-state requester counts
+- locked submitted/paid amounts with unchanged-price delivery still available
 - responsive payment UI and real two-user Edge acceptance
 - unit, local Supabase integration, and Edge browser acceptance tests
 

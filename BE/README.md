@@ -6,7 +6,7 @@ backend operational documentation.
 
 ## Phase 4 status
 
-Six timestamped migrations now create the approved database/auth foundation,
+Seven timestamped migrations now create the approved database/auth foundation,
 core workflow authorization, and private payment-proof workflow. A clean local
 reset, schema lint, trigger tests, and JWT-authenticated RLS/Storage/payment
 tests pass locally. No hosted project has been linked or migrated.
@@ -25,11 +25,16 @@ absent by the approved Phase 4 boundary.
 4. `20260723131300_initial_rls_policies.sql`
 5. `20260723144500_phase3_core_workflow.sql`
 6. `20260723160000_phase4_payment_workflow.sql`
+7. `20260723170000_phase4_payment_hardening.sql`
 
 The sixth migration creates the private `payment-proofs` bucket, three object
 policies, and five authenticated-only payment functions. It revokes direct
 authenticated proof metadata reads, generates object paths server-side, and
 controls submission/replacement/review through identity-safe RPCs.
+
+The seventh migration binds active proof rows to stored MIME/size metadata and
+prevents item changes from altering amounts under review or already paid while
+still permitting unchanged-price delivery.
 
 ## Local Supabase
 

@@ -38,3 +38,6 @@ Only `authenticated` receives execute privileges. Storage helper functions are
 used by policies and direct execution is revoked. General clients cannot select
 `payment_proofs.storage_path`; proof URLs are created for 60 seconds only after
 the safe summary RPC authorizes the requester or corresponding buyer.
+Activation also binds Storage MIME/size metadata to the prepared row.
+Total-affecting item changes are rejected while an order is `PROOF_SUBMITTED`
+or `PAID`; a purchased item may still become delivered without changing price.

@@ -621,6 +621,10 @@ describe.skipIf(!runIntegration)("local Supabase auth and RLS", () => {
         .select("id, order_id")
         .in("order_id", [requesterOrder.data!, otherOrder.data!]);
       expect(sessionItems.error).toBeNull();
+      const requesterItemId = sessionItems.data?.find(
+        (item) => item.order_id === requesterOrder.data,
+      )?.id;
+      expect(requesterItemId).toBeTruthy();
 
       for (const item of sessionItems.data ?? []) {
         const price = item.order_id === requesterOrder.data ? 25_000 : 15_000;
@@ -659,6 +663,40 @@ describe.skipIf(!runIntegration)("local Supabase auth and RLS", () => {
       expect(invalidMime.error?.message).toContain("INVALID_PROOF_MIME");
       expect(oversized.error?.message).toContain("INVALID_PROOF_SIZE");
       expect(anotherOrderUpload.error?.message).toContain("FORBIDDEN");
+
+      const mismatched = await otherRequester.rpc(
+        "prepare_payment_proof",
+        {
+          p_mime_type: "image/jpeg",
+          p_order_id: otherOrder.data!,
+          p_size_bytes: 4,
+        },
+      );
+      expect(mismatched.error).toBeNull();
+      const mismatchedProof = mismatched.data![0];
+      const mismatchedUpload = await otherRequester.storage
+        .from("payment-proofs")
+        .upload(
+          mismatchedProof.object_path,
+          new Uint8Array([
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+          ]),
+          { contentType: "image/png", upsert: false },
+        );
+      expect(mismatchedUpload.error).toBeNull();
+      const mismatchedFinalize = await otherRequester.rpc(
+        "finalize_payment_proof",
+        { p_proof_id: mismatchedProof.proof_id },
+      );
+      expect(mismatchedFinalize.error?.message).toContain(
+        "PROOF_OBJECT_METADATA_MISMATCH",
+      );
+      await otherRequester.storage
+        .from("payment-proofs")
+        .remove([mismatchedProof.object_path]);
+      await otherRequester.rpc("discard_payment_proof", {
+        p_proof_id: mismatchedProof.proof_id,
+      });
 
       const prepared = await requester.rpc("prepare_payment_proof", {
         p_mime_type: "image/jpeg",
@@ -808,6 +846,15 @@ describe.skipIf(!runIntegration)("local Supabase auth and RLS", () => {
       });
       expect(confirmed.error).toBeNull();
 
+      const paidAmountMutation = await buyer.rpc("update_titip_item", {
+        p_item_id: requesterItemId!,
+        p_target_status: "DELIVERED",
+        p_final_unit_price: 40_000,
+      });
+      expect(paidAmountMutation.error?.message).toContain(
+        "PAYMENT_AMOUNT_LOCKED",
+      );
+
       const finalOrders = await buyer
         .from("orders")
         .select(
@@ -886,6 +933,12 @@ describe.skipIf(!runIntegration)("local Supabase auth and RLS", () => {
       await buyer.rpc("finalize_payment_proof", {
         p_proof_id: selfPrepared.data![0].proof_id,
       });
+      const lockedAmountDelivery = await buyer.rpc("update_titip_item", {
+        p_item_id: selfItem.data!.id,
+        p_target_status: "DELIVERED",
+        p_final_unit_price: 10_000,
+      });
+      expect(lockedAmountDelivery.error).toBeNull();
       const selfReview = await buyer.rpc("review_payment_proof", {
         p_decision: "CONFIRM",
         p_order_id: selfOrder.data!,

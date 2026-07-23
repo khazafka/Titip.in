@@ -199,11 +199,29 @@ export default async function SessionManagePage({
                         </dl>
                       </div>
                       {session.status === "SHOPPING" ? (
-                        <ItemManagementForm
-                          action={updateItemAction}
-                          item={item}
-                          sessionId={session.id}
-                        />
+                        order.paymentStatus === "PROOF_SUBMITTED" ||
+                        order.paymentStatus === "PAID" ? (
+                          item.status === "PURCHASED" ||
+                          item.status === "DELIVERED" ? (
+                            <ItemManagementForm
+                              action={updateItemAction}
+                              item={item}
+                              paymentLocked
+                              sessionId={session.id}
+                            />
+                          ) : (
+                            <p className="muted-copy">
+                              Hasil item dikunci selama bukti ditinjau atau
+                              sudah lunas.
+                            </p>
+                          )
+                        ) : (
+                          <ItemManagementForm
+                            action={updateItemAction}
+                            item={item}
+                            sessionId={session.id}
+                          />
+                        )
                       ) : null}
                     </section>
                   ))}

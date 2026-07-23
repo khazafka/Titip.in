@@ -104,11 +104,17 @@ test("completes private payment proof review, replacement, and reconciliation", 
     await requester.getByRole("button", { name: "Kirim bukti" }).click();
     await expect(requester.getByText("Menunggu tinjauan")).toBeVisible();
 
+    await buyer.setViewportSize({ width: 390, height: 844 });
     await buyer.goto(`${sessionPath}/manage`);
     const review = buyer
       .locator(".payment-review-card")
       .filter({ hasText: requesterName });
     await expect(review.getByText("Menunggu tinjauan")).toBeVisible();
+    expect(
+      await buyer.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
     await review.getByRole("button", { name: /Lihat bukti/ }).click();
     await expect(
       review.getByRole("img", {

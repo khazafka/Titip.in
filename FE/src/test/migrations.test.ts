@@ -10,6 +10,7 @@ const expectedMigrations = [
   "20260723131300_initial_rls_policies.sql",
   "20260723144500_phase3_core_workflow.sql",
   "20260723160000_phase4_payment_workflow.sql",
+  "20260723170000_phase4_payment_hardening.sql",
 ];
 
 function migration(name: string) {
@@ -196,5 +197,19 @@ describe("TitipTin migrations", () => {
     expect(payment).toContain("'paid'::public.payment_status");
     expect(payment).toContain("is_active = false");
     expect(payment).toContain("message = 'self_payment_review_forbidden'");
+  });
+
+  it("rechecks stored proof metadata and freezes reconciled amounts", () => {
+    const hardening = migration(expectedMigrations[6]);
+
+    expect(hardening).toContain("proof_object_metadata_mismatch");
+    expect(hardening).toContain("object.metadata ->> 'mimetype'");
+    expect(hardening).toContain("object.metadata ->> 'size'");
+    expect(hardening).toContain(
+      "create trigger prevent_locked_payment_order_item_changes",
+    );
+    expect(hardening).toContain("'proof_submitted'::public.payment_status");
+    expect(hardening).toContain("'paid'::public.payment_status");
+    expect(hardening).toContain("payment_amount_locked");
   });
 });

@@ -281,8 +281,9 @@ real-data acceptance, and documentation checks pass.
 
 Phase 4 adds the following to the verified Phase 3 foundation:
 
-- a sixth clean-reset-compatible migration creating the private
-  `payment-proofs` bucket, Storage policies, and five payment RPCs,
+- two clean-reset-compatible Phase 4 migrations creating the private
+  `payment-proofs` bucket, Storage policies, five payment RPCs, stored-object
+  metadata binding, and reconciliation amount locks,
 - requester-only proof preparation/finalization with generated object paths,
 - layered MIME, maximum-size, non-empty, and file-signature validation,
 - safe proof summaries without raw paths plus authorized 60-second signed URLs,
@@ -300,6 +301,7 @@ Phase 4 adds the following to the verified Phase 3 foundation:
 Database:
 
 - `BE/supabase/migrations/20260723160000_phase4_payment_workflow.sql`
+- `BE/supabase/migrations/20260723170000_phase4_payment_hardening.sql`
 
 Frontend application:
 
@@ -332,14 +334,14 @@ Phase 4 verification on 2026-07-23:
 
 | Check | Result |
 |---|---|
-| `npm run lint` | Pending final branch verification |
-| `npm run typecheck` | Pending final branch verification |
-| `npm test` | Pending final branch verification |
-| `npm run test:integration` | Passed during implementation: 3 real local scenarios, including the complete private payment workflow |
-| `npm run test:e2e` | Payment scenario passed during implementation in Edge; full suite pending final branch verification |
-| `npm run build` | Pending final branch verification |
-| `supabase db reset --local` | Passed during implementation; final clean reset pending |
-| `supabase db lint --local` | Pending final branch verification |
+| `npm run lint` | Passed |
+| `npm run typecheck` | Passed with strict TypeScript |
+| `npm test` | Passed: 26 files and 97 unit/contract tests; 3 opt-in live tests skipped by design |
+| `npm run test:integration` | Passed: 3 real local scenarios, including private upload/access/expiry/review/replacement/reconciliation |
+| `npm run test:e2e` | Passed: 3 Edge scenarios covering Auth, core titip, and the complete two-user payment workflow |
+| `npm run build` | Passed; all public, Auth, dashboard, session, order, manage, and payment-enhanced routes compiled |
+| `supabase db reset --local` | Passed; all seven timestamped migrations applied from an empty database |
+| `supabase db lint --local` | Passed with no schema errors |
 | Anonymous `GET /dashboard` | HTTP 307 to `/login?next=/dashboard` |
 | Responsive UI | Core widths remain covered at 320, 768, and 1440 px; payment flow passed at 390×844 without horizontal overflow |
 | PRD/README FR comparison | Passed: 62 PRD IDs and 62 README IDs, no differences |
@@ -411,11 +413,14 @@ integration were intentionally not created.
   in Phase 4. Their latest packages introduced unused high-severity audit paths;
   they require a focused dependency and runtime review when their approved
   features begin.
-- `npm audit --omit=dev` reports three production findings: one moderate
-  PostCSS advisory and two high findings represented by the Next.js/Sharp
-  dependency path. Next.js `16.2.11` is current and its declared Sharp range is
-  `^0.34.5`; the patched Sharp `0.35.x` line is outside that compatibility
-  range, so npm offers no non-breaking remediation.
+- `npm audit --omit=dev` reports three findings in the production dependency
+  graph: direct `next@16.2.11` is reported high through transitive
+  `postcss` (moderate) and optional/transitive `sharp` (high). PostCSS is used
+  by framework CSS/build tooling; Sharp is a potential production runtime path
+  for image optimization; Next spans build tooling and the production server.
+  npm's offered direct-package remediation is semver-major/potentially
+  breaking, while patched Sharp `0.35.x` is outside Next's declared `^0.34.5`
+  range. No unrelated dependency upgrade or forced audit fix was applied.
 - npm 12 blocked dependency install scripts for `sharp` and `unrs-resolver`.
   The production build succeeds without approving them, so no install script
   was granted extra execution authority.
@@ -424,6 +429,11 @@ integration were intentionally not created.
 - The private bucket and signed URL workflow are verified locally only. Hosted
   Storage configuration, policy behavior, URL delivery, and deployment remain
   unverified until the exact hosted Supabase project is linked.
+- Image signatures are checked by the application server action. Storage and
+  PostgreSQL independently enforce and bind declared MIME/size, but Supabase
+  Storage does not inspect image magic bytes for a hostile authenticated caller
+  that bypasses the application and spoofs an allowed `Content-Type`; deeper
+  content inspection remains a production-hardening consideration.
 
 ## Security Status
 
@@ -475,12 +485,16 @@ integration were intentionally not created.
   bucket controls independently enforce the allowed MIME/size envelope.
 - Object names are generated from server-created UUIDs; uploaded filenames are
   never trusted.
+- Proof activation rechecks stored object MIME/size metadata against the
+  prepared row; a mismatch cannot enter the active workflow.
 - Direct authenticated `payment_proofs` reads are revoked. General queries
   receive only a safe summary without `storage_path`.
 - Proof display uses a 60-second signed URL created only after requester/buyer
   authorization; public URL retrieval fails in local acceptance.
 - Requesters cannot confirm their own payment, and buyers cannot review proofs
   outside their sessions or their own requester order.
+- Item changes that would alter an amount under review or already paid are
+  blocked; unchanged-price delivery remains allowed.
 - The application uses no service-role client for ordinary operations.
 - No payment proof, proof URL, or bank detail is sent to AI or written to logs.
 - Spreadsheet and AI data boundaries remain explicitly documented.
@@ -494,7 +508,7 @@ integration were intentionally not created.
 ## Database Status
 
 - Supabase config: present and validated by the local CLI.
-- Application migrations: six timestamped migrations; clean local reset passed
+- Application migrations: seven timestamped migrations; clean local reset passed
   during implementation and is rerun in final verification.
 - Enums: `session_status`, `order_status`, `item_status`, `payment_status`.
 - Tables: exactly `profiles`, `payment_accounts`, `titip_sessions`,
