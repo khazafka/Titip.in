@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- `TITIPTIN_FULL_UPDATED_PRD.md` is the sole PRD currently present and is treated as authoritative.
+- `TITIPTIN_PRD.md` is the sole PRD currently present and is treated as authoritative.
 - Approved root structure is `FE/` for the Next.js application and `BE/` for Supabase assets.
 - The Next.js application may use server actions and route handlers; no separate custom backend server is allowed.
 - Supabase service-role credentials must never be exposed through a `NEXT_PUBLIC_` variable or browser module.
@@ -27,7 +27,7 @@
 - Create: `README.md`
 
 **Interfaces:**
-- Consumes: all functional requirements and status rules in `TITIPTIN_FULL_UPDATED_PRD.md`
+- Consumes: all functional requirements and status rules in `TITIPTIN_PRD.md`
 - Produces: repository-wide ignore rules and the authoritative current-state tracker
 
 - [x] **Step 1: Verify the repository baseline**
@@ -61,7 +61,7 @@ Create `README.md` with:
 Run:
 
 ```powershell
-$prdIds = Select-String -Path TITIPTIN_FULL_UPDATED_PRD.md -Pattern '^### (FR-[A-Z0-9-]+)$' |
+$prdIds = Select-String -Path TITIPTIN_PRD.md -Pattern '^### (FR-[A-Z0-9-]+)$' |
   ForEach-Object { $_.Matches[0].Groups[1].Value }
 $readmeIds = Select-String -Path README.md -Pattern '\| (FR-[A-Z0-9-]+) \|' |
   ForEach-Object { $_.Matches[0].Groups[1].Value }

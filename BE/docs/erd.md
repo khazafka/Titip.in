@@ -1,6 +1,6 @@
 # Entity relationship model
 
-The canonical ERD remains section 17 of `TITIPTIN_FULL_UPDATED_PRD.md`.
+The canonical ERD remains section 17 of `TITIPTIN_PRD.md`.
 
 ```mermaid
 erDiagram

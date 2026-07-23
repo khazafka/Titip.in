@@ -1,7 +1,7 @@
 # Data model status
 
 The approved target model is defined in section 16 of
-`TITIPTIN_FULL_UPDATED_PRD.md`. It contains:
+`TITIPTIN_PRD.md`. It contains:
 
 - `profiles`
 - `payment_accounts`

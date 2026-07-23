@@ -7,7 +7,7 @@ informal food and drink purchasing requests. A buyer opens a temporary session,
 requesters submit structured items, the buyer records purchase and delivery
 results, and participants reconcile payment through private proof submission.
 
-`TITIPTIN_FULL_UPDATED_PRD.md` defines the required target state. This README
+`TITIPTIN_PRD.md` defines the required target state. This README
 is the living record of the state that actually exists.
 
 Current phase: **Phase 1 — Scaffold and documentation**.
@@ -22,7 +22,7 @@ usable titip workflow yet.
 ```text
 .
 ├── README.md
-├── TITIPTIN_FULL_UPDATED_PRD.md
+├── TITIPTIN_PRD.md
 ├── docs/
 │   └── superpowers/plans/
 ├── FE/
@@ -373,9 +373,6 @@ not been silently removed or marked project-level deferred.
 
 ## Known Issues
 
-- The attached instruction names `TITIPTIN_PRD.md`, while the repository
-  contains only `TITIPTIN_FULL_UPDATED_PRD.md`. The existing approved document
-  is preserved as the sole source of truth to avoid two competing PRDs.
 - The PRD scaffold lists `middleware.ts`; Next.js 16 uses `proxy.ts`. The
   current framework filename is used and documented.
 - Authentication infrastructure is not yet usable end to end because login and
