@@ -62,4 +62,25 @@ describe("session query mapping", () => {
     expect(maskAccountNumber("1234567890")).toBe("•••• 7890");
     expect(maskAccountNumber("123")).toBe("•••• 123");
   });
+
+  it("keeps the full snapshot out of general session summary mapping", () => {
+    const summary = mapSessionSummary(
+      {
+        id: "session-1",
+        buyer_id: "buyer-1",
+        destination: "Kantin Selatan",
+        description: null,
+        order_deadline: "2026-07-23T10:00:00.000Z",
+        estimated_departure_at: null,
+        status: "OPEN",
+        payment_provider_snapshot: "BCA",
+        payment_account_number_snapshot: "1234567890",
+        profiles: { display_name: "Nadia" },
+      },
+      "requester-1",
+    );
+
+    expect(JSON.stringify(summary)).not.toContain("1234567890");
+    expect(summary.maskedAccount).toContain("7890");
+  });
 });
